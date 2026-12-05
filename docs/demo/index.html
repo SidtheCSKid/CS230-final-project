@@ -1,39 +1,176 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pocket Studio: audio demos</title>
-<style>body{font-family:Georgia,serif;max-width:760px;margin:2em auto;padding:0 1em;color:#191919;line-height:1.45}
-h1{font-size:1.5em}h2{font-size:1.15em;margin-top:1.8em}table{border-collapse:collapse}td{padding:.25em .8em .25em 0}audio{width:320px;height:32px}a{color:#1a5fb4}</style></head><body>
-<h1>Pocket Studio: Universal Enhancement of Live Music Recorded on Consumer Devices</h1>
-<p>Ian Yu, CS230 final project. Each row is the same 10&nbsp;s clip, the degraded input and every version from the listening test. Headphones recommended.</p>
-<p><a href="https://listening-test-af9e27.netlify.app/">Take the listening test</a> · <a href="https://github.com/SidtheCSKid/CS230-final-project">Code</a></p>
-<section id='warna'><h2>“Warna”</h2><p>My iPhone recording of my jazz combo (piano, bass, drums).</p><table>
-<tr><td>Input (degraded recording)</td><td><audio controls preload='none' src='audio/IMG_2969_006_input.mp3'></audio></td></tr>
-<tr><td>Stage 1 only</td><td><audio controls preload='none' src='audio/IMG_2969_006_s1.mp3'></audio></td></tr>
-<tr><td>Stages 1–2 only</td><td><audio controls preload='none' src='audio/IMG_2969_006_s2r.mp3'></audio></td></tr>
-<tr><td>Full model (all three stages)</td><td><audio controls preload='none' src='audio/IMG_2969_006_s3.mp3'></audio></td></tr>
-<tr><td>BandLab mastering</td><td><audio controls preload='none' src='audio/IMG_2969_006_bandlab.mp3'></audio></td></tr>
-<tr><td>SonicMaster</td><td><audio controls preload='none' src='audio/IMG_2969_006_sonicmaster.mp3'></audio></td></tr>
-<tr><td>Signal processing</td><td><audio controls preload='none' src='audio/IMG_2969_006_dsp.mp3'></audio></td></tr>
-</table></section>
-<section id='billies'><h2>“Billie’s Bounce”</h2><p>Live jazz posted online by YoungArts. <a href='https://www.youtube.com/watch?v=bw6gjyXz1nY'>Original video</a>.</p><table>
-<tr><td>Input (degraded recording)</td><td><audio controls preload='none' src='audio/youngarts2026_billies_bounce_000_input.mp3'></audio></td></tr>
-<tr><td>Stage 1 only</td><td><audio controls preload='none' src='audio/youngarts2026_billies_bounce_000_s1.mp3'></audio></td></tr>
-<tr><td>Stages 1–2 only</td><td><audio controls preload='none' src='audio/youngarts2026_billies_bounce_000_s2r.mp3'></audio></td></tr>
-<tr><td>Full model (all three stages)</td><td><audio controls preload='none' src='audio/youngarts2026_billies_bounce_000_s3.mp3'></audio></td></tr>
-<tr><td>BandLab mastering</td><td><audio controls preload='none' src='audio/youngarts2026_billies_bounce_000_bandlab.mp3'></audio></td></tr>
-<tr><td>SonicMaster</td><td><audio controls preload='none' src='audio/youngarts2026_billies_bounce_000_sonicmaster.mp3'></audio></td></tr>
-<tr><td>Signal processing</td><td><audio controls preload='none' src='audio/youngarts2026_billies_bounce_000_dsp.mp3'></audio></td></tr>
-</table></section>
-<section id='howdeep'><h2>“How Deep Is Your Love”</h2><p>Live performance posted online by Six of Spades.</p><table>
-<tr><td>Input (degraded recording)</td><td><audio controls preload='none' src='audio/sixofspades_reel_CyMv6JeJHda_001_input.mp3'></audio></td></tr>
-<tr><td>Stage 1 only</td><td><audio controls preload='none' src='audio/sixofspades_reel_CyMv6JeJHda_001_s1.mp3'></audio></td></tr>
-<tr><td>Stages 1–2 only</td><td><audio controls preload='none' src='audio/sixofspades_reel_CyMv6JeJHda_001_s2r.mp3'></audio></td></tr>
-<tr><td>Full model (all three stages)</td><td><audio controls preload='none' src='audio/sixofspades_reel_CyMv6JeJHda_001_s3.mp3'></audio></td></tr>
-<tr><td>BandLab mastering</td><td><audio controls preload='none' src='audio/sixofspades_reel_CyMv6JeJHda_001_bandlab.mp3'></audio></td></tr>
-<tr><td>SonicMaster</td><td><audio controls preload='none' src='audio/sixofspades_reel_CyMv6JeJHda_001_sonicmaster.mp3'></audio></td></tr>
-<tr><td>Signal processing</td><td><audio controls preload='none' src='audio/sixofspades_reel_CyMv6JeJHda_001_dsp.mp3'></audio></td></tr>
-</table></section>
+<style>
+  :root { --ink:#1b1b1b; --muted:#6b6b6b; --line:#e4e2dd; --bg:#fbfaf7; --accent:#1f5fae; --accent-soft:#e8f0fa; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:48px 20px 64px; }
+  h1 { font:600 26px/1.25 Georgia,serif; margin:0 0 8px; }
+  .links { margin:12px 0 32px; display:flex; gap:18px; flex-wrap:wrap; font-size:15px; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  .song { padding:22px 0 26px; border-top:1px solid var(--line); scroll-margin-top:16px; }
+  .song.target { background:linear-gradient(90deg,var(--accent-soft),transparent); margin:0 -20px; padding-left:20px; padding-right:20px; }
+  .head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  h2 { font:600 19px/1.3 Georgia,serif; margin:0; }
+  .src { color:var(--muted); font-size:14px; }
+  .player { display:flex; align-items:center; gap:14px; margin:14px 0 12px; }
+  .play { flex:none; width:44px; height:44px; border-radius:50%; border:0; background:var(--ink); color:#fff; cursor:pointer; display:grid; place-items:center; }
+  .play:focus-visible, .v:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .play svg { width:16px; height:16px; fill:currentColor; }
+  .bar { flex:1; height:6px; background:var(--line); border-radius:3px; cursor:pointer; position:relative; }
+  .bar i { position:absolute; inset:0 auto 0 0; width:0; background:var(--ink); border-radius:3px; }
+  .time { flex:none; width:38px; text-align:right; font-variant-numeric:tabular-nums; color:var(--muted); font-size:13px; }
+  .versions { display:flex; flex-wrap:wrap; gap:6px; }
+  .v { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:999px; padding:6px 12px; font:inherit; font-size:14px; cursor:pointer; }
+  .v:hover { border-color:#bdbab3; }
+  .v[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .v kbd { font:inherit; opacity:.5; margin-right:5px; font-size:12px; }
+  .clips { display:flex; gap:16px; margin-top:8px; }
+  .c { border:0; background:none; padding:2px 0; font:inherit; font-size:14px; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent; }
+  .c:hover { color:var(--ink); }
+  .c[aria-pressed="true"] { color:var(--ink); border-bottom-color:var(--ink); }
+  .c:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  footer { margin-top:8px; padding-top:18px; border-top:1px solid var(--line); font-size:14px; color:var(--muted); display:flex; gap:14px; flex-wrap:wrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pocket Studio</h1>
+  <div class="links">
+    <a href="https://listening-test-af9e27.netlify.app/">Listening test</a>
+    <a href="https://github.com/SidtheCSKid/CS230-final-project">Code</a>
+  </div>
 
-<h2 id="related">Related work demos</h2>
-<p><a href="https://samsunglabs.github.io/FINALLY-page">FINALLY</a> · <a href="https://amaai-lab.github.io/SonicMaster">SonicMaster</a> · <a href="https://audioldm.github.io/audiosr">AudioSR</a> · <a href="https://github.com/JusperLee/Apollo">Apollo</a></p>
-</body></html>
+  <div id="songs"></div>
+
+  <footer>
+    <span>Related demos</span>
+    <a href="https://samsunglabs.github.io/FINALLY-page">FINALLY</a>
+    <a href="https://amaai-lab.github.io/SonicMaster">SonicMaster</a>
+    <a href="https://audioldm.github.io/audiosr">AudioSR</a>
+    <a href="https://github.com/JusperLee/Apollo">Apollo</a>
+  </footer>
+</main>
+
+<script>
+const SONGS = [
+  { id:'warna', title:'“Warna”', src:'My iPhone recording', stems:['IMG_2969_006','IMG_2969_027'] },
+  { id:'billies', title:'“Billie’s Bounce”', src:'<a href="https://www.youtube.com/watch?v=bw6gjyXz1nY">YoungArts</a>', stems:['youngarts2026_billies_bounce_000','youngarts2026_billies_bounce_003','youngarts2026_billies_bounce_015'] },
+  { id:'howdeep', title:'“How Deep Is Your Love”', src:'<a href="https://www.instagram.com/reel/CyMv6JeJHda/">Six of Spades</a>', stems:['sixofspades_reel_CyMv6JeJHda_001','sixofspades_reel_CyMv6JeJHda_004'] },
+];
+const VERSIONS = [
+  { k:'input', label:'Input' },
+  { k:'s3', label:'Full model' },
+  { k:'s1', label:'Stage 1 only' },
+  { k:'s2r', label:'Stages 1–2 only' },
+  { k:'bandlab', label:'BandLab' },
+  { k:'sonicmaster', label:'SonicMaster' },
+  { k:'dsp', label:'Signal processing' },
+];
+const PLAY = '<svg viewBox="0 0 16 16"><path d="M4 2l10 6-10 6z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg>';
+
+let active = null; // song the keyboard controls
+const players = [];
+const fmt = t => '0:' + String(Math.floor(Math.max(0, t || 0))).padStart(2, '0');
+
+SONGS.forEach(s => {
+  const el = document.createElement('section');
+  el.className = 'song'; el.id = s.id;
+  el.innerHTML = `
+    <div class="head"><h2>${s.title}</h2><span class="src">${s.src}</span></div>
+    <div class="clips" role="group" aria-label="Clip">${s.stems.map((_, i) => `<button class="c" data-i="${i}" aria-pressed="${i === 0}">Clip ${i + 1}</button>`).join('')}</div>
+    <div class="player">
+      <button class="play" aria-label="Play">${PLAY}</button>
+      <div class="bar" aria-label="Seek"><i></i></div>
+      <span class="time">0:00</span>
+    </div>
+    <div class="versions" role="group" aria-label="Version">
+      ${VERSIONS.map((v, i) => `<button class="v" data-k="${v.k}" aria-pressed="${i === 0}"><kbd>${i + 1}</kbd>${v.label}</button>`).join('')}
+    </div>`;
+  document.getElementById('songs').appendChild(el);
+
+  const p = { s, el, cur:'input', clip:0, audios:{}, playing:false };
+  players.push(p);
+  const btn = el.querySelector('.play'), bar = el.querySelector('.bar'), fill = bar.firstElementChild, time = el.querySelector('.time');
+  const draw = a => { fill.style.width = (a.duration ? a.currentTime / a.duration * 100 : 0) + '%'; time.textContent = fmt(a.currentTime); };
+
+  function audio(k) {
+    const key = p.clip + ':' + k, clip = p.clip;
+    if (!p.audios[key]) {
+      const a = new Audio(`audio/${s.stems[clip]}_${k}.mp3`);
+      a.preload = 'auto'; a.loop = true;
+      a.addEventListener('timeupdate', () => { if (k === p.cur && clip === p.clip) draw(a); });
+      p.audios[key] = a;
+    }
+    return p.audios[key];
+  }
+  // load every version of a song as soon as the reader reaches for it, so switching is instant
+  const warm = () => VERSIONS.forEach(v => audio(v.k));
+  el.addEventListener('pointerenter', warm);
+  el.addEventListener('focusin', warm);
+
+  p.setPlaying = on => {
+    p.playing = on;
+    btn.innerHTML = on ? PAUSE : PLAY;
+    btn.setAttribute('aria-label', on ? 'Pause' : 'Play');
+    on ? audio(p.cur).play() : audio(p.cur).pause();
+  };
+  p.toggle = () => {
+    if (!p.playing) players.forEach(o => o !== p && o.playing && o.setPlaying(false));
+    active = p; p.setPlaying(!p.playing);
+  };
+  p.select = k => {
+    active = p;
+    if (k === p.cur) return;
+    const from = audio(p.cur), to = audio(k), t = from.currentTime;
+    from.pause();
+    p.cur = k;
+    el.querySelectorAll('.v').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k));
+    const go = () => { to.currentTime = t; if (p.playing && p.cur === k) to.play(); draw(to); };
+    // a version that has not loaded yet would ignore the seek, so wait for its metadata
+    to.readyState >= 1 ? go() : to.addEventListener('loadedmetadata', go, { once:true });
+  };
+  p.seek = f => { const a = audio(p.cur); if (a.duration) { a.currentTime = f * a.duration; draw(a); } };
+  p.skip = d => { const a = audio(p.cur); a.currentTime = Math.max(0, a.currentTime + d); draw(a); };
+
+  p.setClip = i => {
+    if (i === p.clip) return;
+    const was = p.playing;
+    if (was) audio(p.cur).pause();
+    p.clip = i;
+    el.querySelectorAll('.c').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i));
+    warm();
+    const a = audio(p.cur); a.currentTime = 0; draw(a);
+    if (was) a.play();
+    active = p;
+  };
+  el.querySelectorAll('.c').forEach(b => b.addEventListener('click', () => p.setClip(+b.dataset.i)));
+  btn.addEventListener('click', p.toggle);
+  el.querySelectorAll('.v').forEach(b => b.addEventListener('click', () => p.select(b.dataset.k)));
+  bar.addEventListener('click', e => { const r = bar.getBoundingClientRect(); active = p; p.seek((e.clientX - r.left) / r.width); });
+});
+
+document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const p = active || players[0];
+  if (e.code === 'Space') { e.preventDefault(); p.toggle(); }
+  else if (/^Digit[1-7]$/.test(e.code)) p.select(VERSIONS[+e.code.slice(5) - 1].k);
+  else if (e.code === 'ArrowLeft') p.skip(-2);
+  else if (e.code === 'ArrowRight') p.skip(2);
+});
+
+// a link from the report to #song highlights it and gives it the keyboard
+function markTarget() {
+  const id = location.hash.slice(1);
+  players.forEach(p => { const hit = p.s.id === id; p.el.classList.toggle('target', hit); if (hit) active = p; });
+}
+window.addEventListener('hashchange', markTarget);
+markTarget();
+</script>
+</body>
+</html>
