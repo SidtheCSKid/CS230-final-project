@@ -1,16 +1,13 @@
 """Final-report results figures.
 
-fig_listening_model / fig_listening_baselines: listening test, my model vs input and baselines vs
-input + full model; (a) mean ± 95% CI, (b) rating spread, (c–e) per song.
-fig_lsd: LSD on the synthetic test sets, one small panel per metric, input as a dashed reference.
+Fig 2 / 3: listening test, my model vs input and baselines vs input + full model; (a) mean ± 95% CI, (b) rating spread, (c–e) per song.
+Fig 3: LSD on the synthetic test sets, one small panel per metric, input as a dashed reference.
 
 Usage: uv run python scripts/fig_results.py [--offline]
-  Pulls listening ratings from Supabase (configs/listening_test_v1.yaml, key in .env) and caches
-  them to runs/listen/listening_test_v1/responses.json; --offline uses the cache. LSD means come
-  from runs/eval_s29/summary.csv (input, dsp, s1, s2, s2r) and runs/eval_s3_25k/summary.csv
-  (s3 @25k).
-Writes reports/figures/fig_listening_model.{png,pdf}, fig_listening_baselines.{png,pdf} and
-fig_lsd.{png,pdf}.
+  Pulls listening ratings from Supabase (configs/listening_test_v1.yaml, key in .env) and caches them to
+  runs/listen/listening_test_v1/responses.json; --offline uses the cache. LSD means come from
+  runs/eval_s29/summary.csv (input, dsp, s1, s2, s2r) and runs/eval_s3_25k/summary.csv (s3 @25k).
+Writes reports/figures/fig_listening.{png,pdf} and fig_lsd.{png,pdf}.
 """
 
 import argparse
@@ -67,8 +64,8 @@ def color(k):
 
 # two comparisons, each with the input on top (fixed order, no score sorting)
 MODEL_ROWS = ["input", "s1", "s2r", "s3"]  # my model's stages vs the input
-# outside baselines vs input and full model
-BASELINE_ROWS = ["input", "dsp", "sonicmaster", "bandlab", "s3"]
+BASELINE_ROWS = ["input", "dsp", "sonicmaster", "bandlab", "s3"]  # outside baselines vs input and full model
+ALL_ROWS = ["input", "s1", "s2r", "s3", "dsp", "sonicmaster", "bandlab"]  # every version in one figure; sorted by mean at plot time
 
 
 def layout(keys):
@@ -108,7 +105,7 @@ def style(ax):
     ax.set_axisbelow(True)
 
 
-def fig_listening(rows, keys, name):
+def fig_listening(rows, keys, name, per_song=True, sort=False):
     all_r, per_rec = defaultdict(list), defaultdict(lambda: defaultdict(list))
     for r in rows:
         for t in r["payload"]["trials"]:
@@ -116,6 +113,8 @@ def fig_listening(rows, keys, name):
                 all_r[k].append(v)
                 per_rec[k][t["source"]].append(v)
     stats = {k: mean_ci(v) for k, v in all_r.items()}
+    if sort:
+        keys = sorted(keys, key=lambda k: -stats[k][0])  # highest mean (full model) on top
     y = layout(keys)
     order = list(y)
     n_l = len(rows)
@@ -125,8 +124,12 @@ def fig_listening(rows, keys, name):
         {k: (round(m, 2), round(c, 2), len(all_r[k])) for k, (m, c) in stats.items()},
     )
 
-    fig = plt.figure(figsize=(6.5, 1.6 + 0.45 * len(keys)))
-    gs = fig.add_gridspec(2, 3, height_ratios=[1, 1], hspace=0.55, wspace=0.12)
+    if per_song:
+        fig = plt.figure(figsize=(6.5, 1.6 + 0.45 * len(keys)))
+        gs = fig.add_gridspec(2, 3, height_ratios=[1, 1], hspace=0.55, wspace=0.12)
+    else:
+        fig = plt.figure(figsize=(6.5, 0.5 + 0.22 * len(keys)))
+        gs = fig.add_gridspec(1, 3, wspace=0.12)
     ax_m = fig.add_subplot(gs[0, 0])
     ax_d = fig.add_subplot(gs[0, 1:], sharey=ax_m)
 
@@ -180,8 +183,7 @@ def fig_listening(rows, keys, name):
     ax_d.set_xticks([-100, -50, 0, 50, 100], ["100%", "50%", "0", "50%", "100%"])
     ax_d.tick_params(axis="y", labelleft=False)
     ax_d.set_title(
-        "(b) How the ratings spread, centered on Fair. Right, % rated 1\u20132 \u00b7 % rated "
-        "4\u20135",
+        "(b) How the ratings spread, centered on Fair. Right, % rated 1\u20132 \u00b7 % rated 4\u20135",
         fontsize=7.5,
         loc="left",
     )
@@ -199,7 +201,7 @@ def fig_listening(rows, keys, name):
     )
 
     # (c-e) mean per song
-    for i, (src, song) in enumerate(REC.items()):
+    for i, (src, song) in enumerate(REC.items() if per_song else []):
         ax = fig.add_subplot(gs[1, i], sharey=ax_m)
         st = {k: mean_ci(per_rec[k][src]) for k in order}
         for k in order:
@@ -247,7 +249,7 @@ def fig_lsd():
         ("synth_jazz48", "lsd48", "Jazz, 48 kHz"),
         ("synth_jazz48", "hf48", "Jazz, above 8 kHz"),
     ]
-    y = layout(MODEL_ROWS)
+    y = layout(MODEL_ROWS[::-1])  # full model on top, input at the bottom
     order = list(y)
     fig, axes = plt.subplots(1, 4, figsize=(6.5, 1.6), sharey=True, gridspec_kw={"wspace": 0.12})
     for ax, (ts, met, title) in zip(axes, panels, strict=True):
@@ -280,6 +282,7 @@ def main():
     rows = load_rows(a.offline)
     fig_listening(rows, MODEL_ROWS, "fig_listening_model")
     fig_listening(rows, BASELINE_ROWS, "fig_listening_baselines")
+    fig_listening(rows, ALL_ROWS, "fig_listening_all", per_song=False, sort=True)
     fig_lsd()
 
 
