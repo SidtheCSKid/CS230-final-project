@@ -1,8 +1,9 @@
-"""Final-report architecture figure, laid out after FINALLY Fig. 2 (arXiv 2410.05920).
+"""Final-report architecture figure, simplified and colour-coded after FINALLY Fig. 2.
 
-Ink = same as FINALLY; accent = differs from FINALLY. What each box shows is read from
-src/ume/models/hifipp.py (HiFiPlusPlus, MERTCond), src/ume/models/stage3.py (Stage3Generator,
-UpsampleWaveUNet) and configs/train_v3_s1_100k.yaml, train_v3_r8_g3.yaml, train_v4_s3_jazz.yaml.
+Fill colour = module family (spectral-domain U-Nets, waveform-domain U-Nets, HiFi-GAN upsampler, SSL
+features). Dashed outline = differs from FINALLY (MERT in place of WavLM, added back instead of
+replacing; the stage-3 upsampler also sees the full-band input). Read from src/ume/models/hifipp.py
+and src/ume/models/stage3.py.
 
 Usage: uv run python scripts/fig_architecture.py
 Writes reports/figures/fig_architecture.{png,pdf}.
@@ -11,184 +12,152 @@ Writes reports/figures/fig_architecture.{png,pdf}.
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-from matplotlib.patches import Circle, FancyBboxPatch
+from matplotlib.patches import Circle, FancyBboxPatch, Patch
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "reports/figures"
-INK, ACC = "#191919", "#257de0"  # text ink, accent (= C_OURS in fig_results.py)
-FS = 6
-LW = 0.8
-H = 3.0  # box height (axis units = 0.1 in)
-YM, YT = 11.6, 17.6  # main row, MERT row (centres)
+INK = "#191919"
+SPEC, WAVE, UPS, SSL = "#d9ead3", "#d6e4f5", "#fbe5cc", "#e6dcf2"  # module families
+FS, LW, H = 6.5, 0.8, 3.0
+YM, YT = 9.5, 15.6  # main row, MERT row
 
 
-def box(ax, x0, x1, y, text, new=False, fill=False):
-    c = ACC if new else INK
+def box(ax, x0, w, y, text, fill, new=False):
     ax.add_patch(
         FancyBboxPatch(
             (x0, y - H / 2),
-            x1 - x0,
+            w,
             H,
-            boxstyle="round,pad=0,rounding_size=0.35",
-            facecolor="0.93" if fill else "white",
-            edgecolor=c,
-            lw=LW,
+            boxstyle="round,pad=0,rounding_size=0.4",
+            facecolor=fill,
+            edgecolor=INK,
+            lw=LW * (1.3 if new else 1),
+            linestyle="--" if new else "-",
         )
     )
-    ax.text((x0 + x1) / 2, y, text, ha="center", va="center", fontsize=FS, color=c, linespacing=1.1)
+    ax.text(x0 + w / 2, y, text, ha="center", va="center", fontsize=FS, color=INK, linespacing=1.1)
 
 
-def line(ax, pts, new=False, arrow=True):
-    c = ACC if new else INK
-    xs, ys = zip(*pts, strict=True)
-    if len(pts) > 2:
-        ax.plot(xs[:-1], ys[:-1], color=c, lw=LW, solid_capstyle="butt")
-    if arrow:
-        ax.annotate(
-            "",
-            xy=pts[-1],
-            xytext=pts[-2],
-            arrowprops=dict(
-                arrowstyle="-|>", color=c, lw=LW, mutation_scale=6, shrinkA=0, shrinkB=0
-            ),
-        )
-    else:
-        ax.plot(xs[-2:], ys[-2:], color=c, lw=LW)
-
-
-def plus(ax, x, y, new=False):
-    c = ACC if new else INK
-    ax.add_patch(Circle((x, y), 0.65, facecolor="white", edgecolor=c, lw=LW))
-    ax.text(x, y - 0.05, "+", ha="center", va="center", fontsize=FS + 1, color=c)
-
-
-def dot(ax, x, y, new=False):
-    ax.add_patch(Circle((x, y), 0.22, color=ACC if new else INK, lw=0))
-
-
-def bracket(ax, x0, x1, y, text):
-    ax.plot([x0, x0, x1, x1], [y + 0.6, y, y, y + 0.6], color=INK, lw=0.6)
-    ax.text(
-        (x0 + x1) / 2, y - 0.5, text, ha="center", va="top", fontsize=FS, color=INK, style="italic"
+def arrow(ax, p0, p1):
+    ax.annotate(
+        "",
+        xy=p1,
+        xytext=p0,
+        arrowprops=dict(arrowstyle="-|>", color=INK, lw=LW, mutation_scale=6, shrinkA=0, shrinkB=0),
     )
 
 
 def main():
-    plt.rcParams.update({"font.size": 8, "font.family": "serif"})
-    W, Hfig = 6.5, 1.9
-    fig = plt.figure(figsize=(W, Hfig))
-    ax = fig.add_axes([0, 0, 1, 1])
-    ax.set_xlim(0, W * 10)
-    ax.set_ylim(1.2, 1.2 + Hfig * 10)
+    plt.rcParams.update({"font.family": "serif"})
+    fig, ax = plt.subplots(figsize=(6.5, 2.1))
+    ax.set_xlim(0, 71)
+    ax.set_ylim(0, 20.5)
     ax.axis("off")
-    h2 = H / 2
 
-    # ---------------------------------------------------------------- main row (16 kHz HiFi++ body)
-    box(ax, 0.1, 5.0, YM, "Degraded\ninput\n(16 kHz)", fill=True)
-    box(ax, 6.2, 10.1, YM, "Log-mel")
-    box(ax, 11.2, 15.6, YM, "Spectral\nUNet")
-    box(ax, 24.6, 30.2, YM, "Upsampler\n(HiFi-GAN\ngenerator)")
-    box(ax, 31.3, 36.3, YM, "WaveUNet")
-    box(ax, 37.4, 41.8, YM, "Spectral\nMaskNet")
-    box(ax, 44.6, 49.6, YM, "Upsample\nWaveUNet")
-    box(ax, 52.4, 56.3, YM, "Output\n(48 kHz)", fill=True)
-    line(ax, [(5.0, YM), (6.2, YM)])
-    line(ax, [(10.1, YM), (11.2, YM)])
-    jx, px = 17.4, 23.2  # SpectralUNet output junction, MERT add
-    line(ax, [(15.6, YM), (px - 0.65, YM)])
-    dot(ax, jx, YM, new=True)
-    plus(ax, px, YM, new=True)
-    line(ax, [(px + 0.65, YM), (24.6, YM)])
-    line(ax, [(30.2, YM), (31.3, YM)])
-    line(ax, [(36.3, YM), (37.4, YM)])
-    j2, p2 = 43.2, 51.1  # 16 kHz output junction, 48 kHz add
-    line(ax, [(41.8, YM), (44.6, YM)])
-    dot(ax, j2, YM, new=True)
-    line(ax, [(49.6, YM), (p2 - 0.65, YM)], new=True)
-    plus(ax, p2, YM, new=True)
-    line(ax, [(p2 + 0.65, YM), (52.4, YM)])
-    # sinc x3 skip (stage3.py: y48 = sinc_up(y16) + head)
-    ys = YM + h2 + 1.4
-    line(ax, [(j2, YM), (j2, ys), (p2, ys), (p2, YM + 0.65)], new=True)
-    ax.text(
-        (j2 + p2) / 2,
-        ys + 0.3,
-        "sinc resample \u00d73",
-        ha="center",
-        va="bottom",
-        fontsize=FS,
-        color=ACC,
-    )
+    gap = 1.6
+    mods = [  # (label, width, fill, differs from FINALLY)
+        ("Degraded\ninput", 6.8, "white", False),
+        ("Spectral\nUNet", 6.0, SPEC, False),
+        (None, 0, None, False),  # the add
+        ("Upsampler\n(HiFi-GAN)", 8.4, UPS, False),
+        ("WaveUNet", 7.4, WAVE, False),
+        ("Spectral\nMaskNet", 6.6, SPEC, False),
+        ("Upsample\nWaveUNet", 8.2, WAVE, True),
+        ("Output\n48 kHz", 6.4, "white", False),
+    ]
+    x, spans = 0.6, []
+    for lab, w, fill, new in mods:
+        if lab is None:
+            r = 1.0
+            ax.add_patch(Circle((x + r, YM), r, facecolor="white", edgecolor=INK, lw=LW))
+            ax.text(x + r, YM, "+", ha="center", va="center", fontsize=FS + 1)
+            spans.append((x, x + 2 * r))
+            x += 2 * r + gap
+            continue
+        box(ax, x, w, YM, lab, fill, new)
+        spans.append((x, x + w))
+        x += w + gap
+    for (_a0, a1), (b0, _b1) in zip(spans[:-1], spans[1:], strict=True):
+        arrow(ax, (a1, YM), (b0, YM))
 
-    # ---------------------------------------------------------------- MERT branch (MERTCond)
-    box(ax, 0.1, 5.0, YT, "Resample\nto 24 kHz", new=True)
-    box(ax, 6.0, 12.8, YT, "MERT-v1-95M\n(frozen)", new=True)
-    box(ax, 13.8, 18.4, YT, "Weighted\nsum of\n13 layers", new=True)
-    box(ax, 19.4, 26.4, YT, "Concat \u2192 conv\n\u2192 1\u00d71 conv\n(zero-init)", new=True)
-    line(ax, [(2.5, YM + h2), (2.5, YT - h2)], new=True)
-    line(ax, [(5.0, YT), (6.0, YT)], new=True)
-    line(ax, [(12.8, YT), (13.8, YT)], new=True)
-    line(ax, [(18.4, YT), (19.4, YT)], new=True)
-    line(ax, [(jx, YM), (jx, YT - h2 - 1.0), (20.6, YT - h2 - 1.0), (20.6, YT - h2)], new=True)
-    line(ax, [(px, YT - h2), (px, YM + 0.65)], new=True)
+    # MERT branch: from the input, added to the SpectralUNet output
+    add_x = (spans[2][0] + spans[2][1]) / 2
+    mx0 = (spans[0][0] + spans[0][1]) / 2 + 2.0
+    mw = add_x - 1.2 - mx0
+    box(ax, mx0, mw, YT, "MERT, frozen\n13 layers", SSL, new=True)
+    in_x = (spans[0][0] + spans[0][1]) / 2
+    ax.plot([in_x, in_x], [YM + H / 2, YT], color=INK, lw=LW)
+    arrow(ax, (in_x, YT), (mx0, YT))
+    ax.plot([mx0 + mw, add_x], [YT, YT], color=INK, lw=LW)
+    arrow(ax, (add_x, YT), (add_x, YM + 1.0))
 
-    # ---------------------------------------------------------------- raw-input paths (below)
-    yr, yf = 7.5, 5.3
-    line(ax, [(3.4, YM - h2), (3.4, yr), (33.75, yr), (33.75, YM - h2)])
-    ax.text(18.5, yr + 0.25, "raw waveform", ha="center", va="bottom", fontsize=FS, color=INK)
-    line(ax, [(1.6, YM - h2), (1.6, yf), (47.1, yf), (47.1, YM - h2)], new=True)
-    ax.text(
-        18.5,
-        yf + 0.25,
-        "same input at 48 kHz (full band)",
-        ha="center",
-        va="bottom",
-        fontsize=FS,
-        color=ACC,
-    )
-
-    # ---------------------------------------------------------------- losses
-    xl0, xl1 = 57.8, 64.9
-    yl1, yl2 = YM + 2.4, YM - 2.7
-    box(ax, xl0, xl1, yl1, "MR-STFT loss\n(all stages)", new=True)
-    ax.add_patch(
-        FancyBboxPatch(
-            (xl0, yl2 - 2.1),
-            xl1 - xl0,
-            4.2,
-            boxstyle="round,pad=0,rounding_size=0.35",
-            facecolor="white",
-            edgecolor=INK,
-            lw=LW,
+    # input paths below the main row: raw waveform into the WaveUNet (as in FINALLY) and the
+    # full-band 48 kHz input into the stage-3 upsampler (differs from FINALLY)
+    for dx, y, tgt, lab, dashed in [
+        (-1.6, 5.6, spans[4], "raw input waveform", False),
+        (1.6, 3.4, spans[6], "full-band input at 48 kHz", True),
+    ]:
+        x0, x1 = in_x + dx, (tgt[0] + tgt[1]) / 2
+        ls = "--" if dashed else "-"
+        ax.plot([x0, x0, x1], [YM - H / 2, y, y], color=INK, lw=LW, linestyle=ls)
+        ax.annotate(
+            "",
+            xy=(x1, YM - H / 2),
+            xytext=(x1, y),
+            arrowprops=dict(
+                arrowstyle="-|>",
+                color=INK,
+                lw=LW,
+                mutation_scale=6,
+                shrinkA=0,
+                shrinkB=0,
+                linestyle=ls,
+            ),
         )
-    )
-    ax.text(
-        (xl0 + xl1) / 2,
-        yl2,
-        "MS-STFT\ndiscriminators,\nLS-GAN + FM\n(stages 2\u20133)",
-        ha="center",
-        va="center",
-        fontsize=FS,
-        color=INK,
-        linespacing=1.1,
-    )
-    jl = 57.05
-    ax.plot([56.3, jl], [YM, YM], color=INK, lw=LW)
-    line(ax, [(jl, YM), (jl, yl1), (xl0, yl1)])
-    line(ax, [(jl, YM), (jl, yl2), (xl0, yl2)])
+        ax.text((x0 + x1) / 2 + 6, y + 0.35, lab, ha="center", va="bottom", fontsize=FS - 1)
 
-    # ---------------------------------------------------------------- stages, legend
-    bracket(
-        ax, 6.2, 41.8, 3.4, "stages 1\u20132: HiFi++ body, 16 kHz output (widths \u00d72 vs HiFi++)"
+    # stage bands behind the modules (FINALLY-style colour by stage)
+    for (s0, s1), fill, lab in [
+        ((spans[1][0] - 0.8, spans[5][1] + 0.8), "#f1f1f1", "Stages 1 and 2, 16 kHz"),
+        ((spans[6][0] - 0.8, spans[6][1] + 0.8), "#fdf3d4", "Stage 3, 48 kHz"),
+    ]:
+        ax.add_patch(
+            FancyBboxPatch(
+                (s0, 2.2),
+                s1 - s0,
+                YM + H / 2 + 0.8 - 2.2,
+                boxstyle="round,pad=0,rounding_size=0.6",
+                facecolor=fill,
+                edgecolor="none",
+                zorder=0,
+            )
+        )
+        ax.text((s0 + s1) / 2, 1.1, lab, ha="center", va="center", fontsize=FS, style="italic")
+
+    legend = [
+        Patch(facecolor=SPEC, edgecolor=INK, lw=0.5, label="spectral domain"),
+        Patch(facecolor=WAVE, edgecolor=INK, lw=0.5, label="waveform domain"),
+        Patch(facecolor=UPS, edgecolor=INK, lw=0.5, label="upsampler"),
+        Patch(facecolor=SSL, edgecolor=INK, lw=0.5, label="pretrained features"),
+        Patch(
+            facecolor="white", edgecolor=INK, lw=0.8, linestyle="--", label="differs from FINALLY"
+        ),
+    ]
+    ax.legend(
+        handles=legend,
+        loc="upper right",
+        bbox_to_anchor=(1.0, 1.05),
+        ncol=2,
+        fontsize=FS - 0.5,
+        frameon=False,
+        handlelength=1.4,
+        columnspacing=1.0,
+        handletextpad=0.5,
     )
-    bracket(ax, 43.2, 56.3, 3.4, "stage 3 adds (48 kHz)")
-    for y, c, t in ((YT + 0.8, ACC, "differs from FINALLY"), (YT - 0.8, INK, "as in FINALLY")):
-        ax.plot([34.0, 36.0], [y, y], color=c, lw=1.4)
-        ax.text(36.6, y, t, ha="left", va="center", fontsize=FS, color=c)
 
     OUT.mkdir(parents=True, exist_ok=True)
     for ext in ("png", "pdf"):
-        fig.savefig(OUT / f"fig_architecture.{ext}", dpi=300, bbox_inches="tight", pad_inches=0.02)
+        fig.savefig(OUT / f"fig_architecture.{ext}", dpi=200, bbox_inches="tight")
     print("wrote", OUT / "fig_architecture.png")
 
 
