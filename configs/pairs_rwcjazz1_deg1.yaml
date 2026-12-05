@@ -1,0 +1,21 @@
+# Jazz synthetic test set: RWC jazz test split (configs/clean_rwcjazz_v1.yaml) through deg_v1 with the
+# held-out phones. Same settings as pairs_moisesdb2_deg1 except the clean manifest and the split rendered.
+# Used by scripts/build_pairs.py.
+
+name: pairs_rwcjazz1_deg1
+clean_manifest: data/clean/clean_rwcjazz_v1/manifest.csv
+degradation: configs/deg_v1.yaml
+out_dir: data/pairs/pairs_rwcjazz1_deg1
+sr: 44100
+seed: 0
+workers: 8
+
+chunk_s: 10.0
+preroll_s: 2.0
+min_clean_lufs: -45.0
+variants: {test: 1}            # only the test split is rendered; split='test' draws the held-out phones
+max_tries: 3
+
+target_lufs: -20.0
+peak_ceiling: 0.99
+subtype: PCM_16

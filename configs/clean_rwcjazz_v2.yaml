@@ -1,0 +1,31 @@
+# v2 = v1 at 48 kHz (for the final eval). Same groups and splits.
+# RWC jazz clean set v1 (split by artist, see configs/splits.yaml). Used by
+# scripts/build_rwc_jazz.py. Source = RWC pieces with GenreMain == Jazz (RWC-J 50 + RWC-G 9).
+# Output manifest has the same columns build_pairs.py reads (included, split, song_id, artist, genre, path).
+
+name: clean_rwcjazz_v2
+rwc_root: data/raw/rwc           # RWC-<CollID>/<RWCID>.wav, 44.1 kHz 16-bit stereo
+metadata: data/meta/rwc/metadata.csv
+genre: Jazz
+out_dir: data/clean/clean_rwcjazz_v2  # audio/<RWCID>.flac, manifest.csv, dataset.json (gitignored)
+sr: 48000                        # resampled from the 44.1 kHz WAVs (no content above 22.05 kHz)
+
+audio:
+  mono: true                     # (L + R) / 2
+  subtype: PCM_24
+  resample: true                 # 44.1 → 48 kHz, Kaiser sinc (build_real_eval.py settings)
+  trim_to_metadata: true         # cut to audio_start..audio_end from metadata.csv
+
+# Split by musician group, not by the band name: several RWC band names share a leader
+# (e.g. "Makoto Nakamura Trio", "Makoto Nakamura", "MN & NK").
+# Split names follow configs/splits.yaml (train_dev = held out, same distribution as train).
+groups:
+  nakamura: ["Makoto Nakamura Trio", "Makoto Nakamura", "MN & NK"]
+  nagai_kanno: ["Takao Nagai Trio", "Takao Nagai", "Masahiro Kanno Quartet", "Masahiro Kanno & Takao Nagai"]
+  ozawa: ["Tetsuya Ozawa Quartet"]
+  ito: ["Kazuma Ito Quartet", "Kazuma Ito & Hiroshi Haji"]
+
+split_of_group:                  # every other artist -> train
+  nakamura: test                 # piano trio/solo, closest to the priority scenario
+  nagai_kanno: kad_ref           # piano trio/quartet + vibes
+  ozawa: train_dev               # piano quartet with sax

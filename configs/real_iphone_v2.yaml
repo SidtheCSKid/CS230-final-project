@@ -1,0 +1,18 @@
+# v2 = v1 at 48 kHz (final eval). Same sessions, chunks and level.
+# Real (reference-free) eval clips from the author's iPhone sessions. Used by scripts/build_real_eval.py.
+# Which session goes to which split is owned by configs/splits.yaml (real_iphone);
+# which file belongs to which session by data/labels/real_recordings.yaml.
+
+name: real_iphone_v2
+raw_dir: data/raw/real/iphone
+labels: data/labels/real_recordings.yaml
+splits_config: configs/splits.yaml
+out_dir: data/real_eval/real_iphone_v2   # <split>/<file>_<chunk>.flac, index.csv, dataset.json (gitignored)
+sr: 48000                              # resampled from the clip's rate (44.1 or 48 kHz) with torchaudio Kaiser sinc (this ffmpeg has no soxr)
+mono: true                             # (L + R) / 2
+
+chunk_s: 10.0                          # same as the synthetic pairs
+min_lufs: -45.0                        # skip near-silent chunks
+target_lufs: -20.0                     # same level convention as the degraded side of the pairs
+peak_ceiling: 0.99
+subtype: PCM_16

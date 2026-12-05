@@ -1,0 +1,109 @@
+# Round 8 (2026-11-22): stage-2 GAN on the stage-1 generator from
+# s1_100k_v1 step 40k (raw + EMA, strict). Copy of configs/train_v2_r7_mert_gan.yaml; only init_from, steps
+# and the arm's change differ. Shared: G lr 1e-4 + 500 warmup, StepLR x0.995/200, seed 0, eval every 500.
+# Arm G3: G1 with d_steps_per_g 2 (FINALLY's ratio); steps sized to the remaining budget at launch (--steps).
+
+run_root: runs/train
+
+data:
+  pairs_dir: data/pairs/pairs_moisesdb2_deg1
+  pairs_sr: 44100
+  model_sr: 16000
+  split: train
+  song_fraction: 1.0
+  song_seed: 0
+  crop: 65536                      # provisional
+  num_workers: 3                   # g5.xlarge has 4 vCPUs; ~21 ms/pair/worker (aws_step_v1)
+  match_target_rms: true           # target rescaled to the degraded crop's RMS
+  aug: null                        # {gain_db: [lo, hi], flip_p}: paired gain / polarity
+
+model:
+  n_fft: 1024
+  hop: 256
+  n_mels: 80
+  f_max: 8000.0
+  su_widths: [16, 32, 48, 64, 128]
+  su_depth: 5
+  up_init_ch: 256
+  up_rates: [8, 8, 2, 2]
+  up_kernels: [16, 16, 4, 4]
+  wu_widths: [20, 40, 80, 160]
+  wu_depth: 4
+  sm_widths: [16, 24, 48, 64]
+  sm_depth: 4
+  sm_n_fft: 1024
+  sm_hop: 256
+  mert_cond: {dir: data/pretrained/mert_v1_95m, layers: all, interp: linear}
+  fp32_tail: true                  # spectral mask + output conv in fp32 under bf16 autocast
+
+loss:
+  n_ffts: [512, 1024, 2048]
+  hop_divisor: 4
+  w_lin: 1.0                       # linear-magnitude MR-STFT L1
+  w_log: 1.0                       # log-magnitude L1 (ParallelWaveGAN convention)
+  w_sc: 1.0                        # spectral convergence
+  w_mel: 0.0                       # log-mel L1 (HiFi-GAN, Kong 2020)
+  mel: {n_fft: 1024, hop: 256, n_mels: 80, f_min: 0.0, f_max: null}  # used only if w_mel > 0
+
+optim:                             # generator
+  lr: 1.0e-4                       # 11-21: 2e-4 + fresh Adam would drift off MW's 0.6196 plateau in a 6k run (MW was at 7.8e-5 at 14k)
+                                   # (not used): continue MW's lr at 14k, 2e-4·0.9867^70 = 7.8e-5
+  betas: [0.8, 0.99]               # FINALLY stage 2
+  weight_decay: 0.01
+  lr_decay: 0.995                  # FINALLY stage 2 "decay 0.995"
+  lr_decay_every: 200              # stage-2 interval not given; stage 1's (every 200 it.)
+  batch_size: 32                   # FINALLY effective batch 32
+  micro_batches: 2                 # est. activations at 16/chunk: G ~15.2 GB + D ~4.0 GB (bf16, CPU
+                                   # saved-tensor count); if it OOMs → 4 (same update, more passes)
+  schedule: step                   # step + warmup_steps = linear warmup × StepLR (LambdaLR)
+  warmup_steps: 500                # 11-21 (FINALLY's 2k would be a third of a 6k run)
+  min_lr_ratio: 0.05               # cosine only: final lr / lr
+  grad_clip: null                  # max grad norm; null = no clipping
+  ema_decay: 0.999                 # R1: EMA on (eval-only; raw weights train as before)
+
+gan:                               # stage 2
+  disc: msstft                     # EnCodec MS-STFT discriminator (FINALLY: "follows EnCodec")
+  n_ffts: [2048, 1024, 512, 256, 128]  # FINALLY stage 2 at 16 kHz = half its 48 kHz [4096..256]
+  hops: [512, 256, 128, 64, 32]    # = n_fft / 4 (FINALLY; EnCodec Fig. 2 h = w/4)
+  filters: 32                      # EnCodec Sec. 3.4 / code default
+  lambda_adv: 4.0                  # gradient-norm check 11-21: with FINALLY's 0.4/20/20 adv+fm ≈ 0.3% of G grad (GAN inert); 4/40/1 → adv ≈ 15%, fm ≈ 8% of reg grad
+  lambda_fm: 40.0                  # see lambda_adv
+  lambda_reg: 1.0                  # our L_reg = lin+log+SC MR-STFT (not LMOS); see lambda_adv
+  reduce: mean                     # 1/K over discriminators (EnCodec Sec. 3.4, audiocraft)
+  fm_relative: false               # plain L1 per layer (audiocraft code), not EnCodec Eq. 2
+  d_lr: 2.0e-4                     # FINALLY stage 2
+  d_betas: [0.5, 0.999]            # FINALLY stage 2
+  d_weight_decay: 0.01             # AdamW (FINALLY), decay not given; same as G
+  d_lr_decay: 0.995                # FINALLY stage 2
+  d_lr_decay_every: 200            # as G
+  d_steps_per_g: 2                 # R8 G3: FINALLY ratio (the step-0 balance check used 1)
+  d_only_steps: 200                # D past chance before G sees it (~$0.08)
+
+train:
+  steps: 5000                      # R8: all arms 5k (G3 may be shorter, budget-sized)
+  max_hours: null
+  log_every: 10
+  eval_every: 500
+  ckpt_every: 500
+  device: cuda
+  amp: bf16                        # autocast for the generator forward; loss in fp32; no GradScaler
+  seed: 0
+  init_from:                       # R8: s1_100k_v1 step 40k (raw + EMA); D starts fresh. Local path or s3:// URI
+    model: runs/train/s1_100k_v1/ckpt/step_040000.pt
+    ema: runs/train/s1_100k_v1/ckpt/step_040000_ema.pt
+    strict: true
+
+eval:
+  split: train_dev
+  n_clips: null
+  train_n_clips: 64                # full train clips (k=0) scored like train-dev → eval_train.csv
+  batch_size: 4
+  snapshot_pairs: 4
+  real_dir: data/real_eval/real_iphone_v1
+  real_split: dev
+  real_snapshots: 4
+  n_fft: 2048
+  hop: 512
+  eps: 1.0e-10
+  match_loudness: true
+  pad_mode: reflect                # eval inference tail pad (zero = old eval, see train.py pad_tail)

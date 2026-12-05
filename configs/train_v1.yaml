@@ -1,0 +1,67 @@
+# First-model training, stage 1: HiFi++ without WavLM at 16 kHz, MR-STFT L1.
+# Used by scripts/train.py. Model, loss and eval settings match configs/overfit_v1.yaml.
+
+run_root: runs/train               # <run_name>/: config.yaml, loss.csv, metrics.csv, eval.csv, pairs.csv,
+                                   # audio/, spec/, ckpt/ (last.pt + step_*.pt), model.pt when finished
+
+data:
+  pairs_dir: data/pairs/pairs_moisesdb2_deg1
+  pairs_sr: 44100                  # rate the pairs were built at
+  model_sr: 16000                  # FINALLY stage 1 rate; pairs are resampled on load
+  split: train                     # every chunk and every variant k of the chosen songs
+  song_fraction: 1.0               # learning curve: 0.25 / 0.5 / 1.0 of train songs (--song-fraction)
+  song_seed: 0                     # which songs a fraction < 1 keeps
+  crop: 65536                      # samples at model_sr (4.1 s), random start in the 10 s chunk.
+                                   # Multiple of 1024 (HiFi++). Provisional
+  num_workers: 4                   # DataLoader processes (load FLAC + resample)
+
+model:                             # HiFi++ mirror defaults ("paper size"), see src/ume/models/hifipp.py
+  n_fft: 1024
+  hop: 256
+  n_mels: 80
+  f_max: 8000.0
+  su_widths: [8, 16, 24, 32, 64]
+  su_depth: 5
+  up_init_ch: 128
+  up_rates: [8, 8, 2, 2]
+  up_kernels: [16, 16, 4, 4]
+  wu_widths: [10, 20, 40, 80]
+  wu_depth: 4
+  sm_widths: [8, 12, 24, 32]
+  sm_depth: 4
+  sm_n_fft: 1024
+  sm_hop: 256
+
+loss:
+  n_ffts: [512, 1024, 2048]        # own choice; FINALLY gives no STFT parameters
+  hop_divisor: 4
+
+optim:                             # FINALLY stage 1 (App. D.3, docs/finally_reference.md): AdamW,
+  lr: 2.0e-4                       # lr 2e-4, betas (0.8, 0.99), ×0.996 every 200 iterations
+  betas: [0.8, 0.99]
+  weight_decay: 0.01               # torch AdamW default; FINALLY does not state it
+  lr_decay: 0.996
+  lr_decay_every: 200
+  batch_size: 8                    # FINALLY: effective 32. 8 = what MPS fits in ~1.8 s/step
+
+train:
+  steps: 100000                    # FINALLY stage 1 length; a local pilot stops early via --max-hours
+  max_hours: null                  # wall-clock budget; on reaching it: eval, checkpoint, exit (--max-hours)
+  log_every: 10
+  eval_every: 1000
+  ckpt_every: 500                  # ckpt/last.pt (model + optimizer + step), for --resume
+  device: mps                      # mps | cpu | cuda
+  seed: 0
+
+eval:                              # train-dev, full 10 s clips; LSD as in configs/eval_v1.yaml but at model_sr
+  split: train_dev
+  n_clips: null                    # null = all 305; an int = evenly spaced subset
+  batch_size: 4
+  snapshot_pairs: 4                # train-dev clips that get audio + spectrogram at each eval
+  real_dir: data/real_eval/real_iphone_v1
+  real_split: dev                  # real dev: output audio only, no reference
+  real_snapshots: 4                # evenly spaced real dev clips
+  n_fft: 2048
+  hop: 512
+  eps: 1.0e-10
+  match_loudness: true

@@ -1,0 +1,43 @@
+# Degradation pipeline deg_v1 (implemented in ume.data.degrade). Phone recordings in general
+# (scope set 2026-11-15), small rooms. Read by ume.data.degrade.sample_params.
+# p = probability a stage (or sub-step) is applied to an example.
+
+room:                       # D2, pyroomacoustics shoebox, per-octave RT60 calibrated
+  p: 0.9
+  volume_m3: [40, 800]      # log-uniform
+  rt60_mid_s: [0.3, 1.0]
+  lf_ratio: [1.0, 2.0]      # RT at 125 Hz / mid
+  hf_ratio: [0.6, 1.0]      # RT at 4-8 kHz / mid
+  distance_m: [1.0, 4.0]
+
+mic:                        # D4, phone microphone and analog/ADC front end
+  phone_ir:
+    p: 0.8                  # else: parametric response (unseen-phone stand-in)
+    dir: data/assets/poliphone/IRs_devices   # POLIPHONE, CC BY 4.0, 20 phones
+    test_phones: [iphone_12_mini, moto_edge_30, poco_x4_pro, rog_phone_5]  # held out (spec §3)
+  parametric:               # used when no phone IR is drawn
+    hpf_hz: [45, 60]        # capsule low cut (Faber iPhone 16/17 Pro graphs)
+    hf_peak_db: 5.0         # 2-3 peaking EQs, 8-16 kHz
+  jitter_db: 2.0            # extra random HF peaks on top of a phone IR
+  extra_hpf: {p: 0.5, hz: [60, 200]}           # phone DSP low cut (Android CDD allows +/-20 dB < 100 Hz)
+  bandlimit: {p: 0.1, hz: [7000, 8500]}        # Xiaomi 12/12 Pro-style cut above ~8 kHz
+  notch: {p: 0.3, hz: [9000, 17000], depth_db: [20, 35]}
+  self_noise_db: [-75, -61]                    # rel. signal RMS
+  clip: {p: 0.2, drive_db: [0, 12], soft_p: 0.5}  # mic/ADC overload before any DSP
+
+dsp:                        # phone processing (new for phones in general; ranges unverified)
+  denoise: {p: 0.1, nr_db: [6, 20]}            # ffmpeg afftdn, noise-suppression artifacts
+  gate: {p: 0.05, thresh_db: [-40, -25]}       # Moto G9-style gating of quiet passages
+
+dyn:                        # D5, AGC / limiter
+  p: 0.7
+  limit_dbfs: [-3.0, 0.0]
+
+codec:                      # D7, always last
+  weights: {aac: 0.75, opus: 0.10, lossless: 0.15}
+  aac:
+    kbps: [32, 160]         # mono, log-uniform
+    encoders: [aac_at, aac] # Apple vs ffmpeg native (stand-in for non-Apple encoders), 50/50
+  opus: {kbps: [24, 96]}
+  codec_sr: [44100, 48000]
+  reshare: {p: 0.15, kbps: [64, 128]}          # second AAC pass (messaging / social apps)

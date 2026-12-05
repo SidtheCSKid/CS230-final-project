@@ -1,0 +1,32 @@
+# Final eval: run ONCE on the frozen test sets. scripts/final_eval.py.
+# Systems: input, dsp (dsp_v1 at 44.1 kHz; 48 kHz inputs go 48 → 44.1 → dsp → 48 kHz), S1, S2 (16 kHz),
+# S2 resampled (= Stage3Generator.sinc_up of S2, the stage-3 step-0 baseline), S3 (48 kHz).
+# Metrics (LSD, loudness-matched, n_fft 2048 / hop 512): LSD@16k for all; LSD@48k and HF-LSD@48k
+# (bins > 8 kHz) for the 48 kHz systems on the 48 kHz set; per-clip Δ vs input and win rate.
+
+out_dir: runs/eval_s29            # <testset>/per_clip.csv, summary.csv (gitignored)
+render_dir: runs/listen/s29_final # real dev + test renders (FLAC), listening page
+device: mps
+batch_size: 1
+n_fft: 2048
+hop: 512
+eps: 1.0e-10
+hf_min_hz: 8000.0
+match_loudness: true
+pad_mode: reflect
+
+body_model_config: configs/train_v3_r8_g3.yaml      # model block shared by S1 and S2
+systems:
+  s1: {ckpt: runs/train/s1_100k_v1/ckpt/step_040000_ema.pt}
+  s2: {ckpt: runs/train/r8_g3_v1/ckpt/step_005000_ema.pt}
+  s3: {config: configs/train_v4_s3_jazz.yaml, ckpt: runs/train/s3_jazz_v1/ckpt/step_010000_ema.pt}   # 10k EMA (go rule passed at 5k)
+  s3_5k: {config: configs/train_v4_s3_jazz.yaml, ckpt: runs/train/s3_jazz_v1/ckpt/step_005000_ema.pt}   # extra row: 5k EMA, lowest train-dev LSD48
+dsp: configs/dsp_v1.yaml
+
+testsets:                          # frozen tests: synthetic MoisesDB, jazz 48 kHz, real s09
+  synth_moisesdb: {kind: pairs, dir: data/pairs/pairs_moisesdb2_deg1, split: test, sr: 44100}
+  synth_jazz48:   {kind: pairs, dir: data/pairs/pairs_rwcjazz2_deg1, split: test, sr: 48000}
+  real_test:      {kind: real, dir: data/real_eval/real_iphone_v2, split: test, sr: 48000}
+renders:                           # real clips rendered at 48 kHz for the listening page (no metrics)
+  real_dev:  {kind: real, dir: data/real_eval/real_iphone_v2, split: dev, sr: 48000}
+  real_test: {kind: real, dir: data/real_eval/real_iphone_v2, split: test, sr: 48000}

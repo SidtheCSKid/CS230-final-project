@@ -1,0 +1,39 @@
+# MoisesDB clean set v2: full mixes with vocals (2026-11-17). Used by
+# scripts/build_moisesdb_clean.py. Same as v1 (configs/clean_moisesdb_v1.yaml) except exclude_stems,
+# out_dir and preview dir. Target audio per song = sum of all stems, mono, at the native rate.
+
+name: clean_moisesdb_v2
+moisesdb_root: data/raw/moisesdb/moisesdb_v0.1
+out_dir: data/clean/clean_moisesdb_v2  # audio/<song_id>.flac, manifest.csv, dataset.json (gitignored)
+workers: 8
+
+genres: [jazz, bossa_nova, reggae, country, world_folk, blues, musical_theatre, pop,
+         singer_songwriter, rock]
+exclude_stems: []  # v1 excluded vocals
+
+audio:
+  mono: true  # (L + R) / 2
+  subtype: PCM_24  # FLAC
+  peak_ceiling: 0.99  # summed stems can exceed full scale; scale down only if the peak is above this
+
+quality:
+  max_stem_length_mismatch_s: 2.0  # drop songs whose tracks differ in length by more than this
+  min_duration_s: 30.0
+
+reverb_filter:
+  score: rt60  # blind RT60 estimate (src/ume/data/reverb.py) on the target mix (vocals included)
+  drop_top_fraction: 0.25  # drop the wettest quarter of the candidates that pass the quality checks
+
+splits:
+  by: artist  # no artist appears in more than one split
+  fractions: {train: 0.8, train_dev: 0.1, test: 0.1}  # by hours
+  seed: 0
+
+# 20 s loudness-matched previews of the target mix
+preview:
+  dir: data/cache/clean_moisesdb_v2_previews
+  seconds: 20
+  hop_seconds: 5
+  bitrate: 192k
+  target_rms_dbfs: -20
+  peak_limit_dbfs: -1

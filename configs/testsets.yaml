@@ -1,0 +1,19 @@
+# Eval sets: train-dev, real dev, and the test sets. Read by run_baseline.py and evaluate.py.
+# kind: pairs = synthetic (degraded, clean) pairs read with ume.data.pairs; real = reference-free clips.
+# sr: per set (revised 2026-11-26): the rate the set is stored at. Top-level sr is the default.
+# Jazz and real sets point at the 48 kHz v2 builds used by the final eval (configs/final_eval_s29.yaml).
+
+sr: 44100
+testsets:
+  synth_moisesdb:           {kind: pairs, dir: data/pairs/pairs_moisesdb2_deg1, split: test, sr: 44100}
+  synth_moisesdb_train_dev: {kind: pairs, dir: data/pairs/pairs_moisesdb2_deg1, split: train_dev, sr: 44100}
+  synth_jazz48:             {kind: pairs, dir: data/pairs/pairs_rwcjazz2_deg1, split: test, sr: 48000}
+  real_dev:                 {kind: real, dir: data/real_eval/real_iphone_v2, split: dev, sr: 48000}
+  real_test:                {kind: real, dir: data/real_eval/real_iphone_v2, split: test, sr: 48000}
+  real_test_v3:             {kind: real, dir: data/real_eval/real_iphone_v3, split: test, sr: 48000}   # v2 test + s16 (IMG_0442)
+  real_web_test:            {kind: real, dir: data/real_eval/real_web_v1, split: test, sr: 48000}      # YouTube w01, Instagram reel w02
+
+# Studio reference set for KAD (not run through systems).
+kad_reference: {manifest: data/clean/clean_rwcjazz_v1/manifest.csv, split: kad_ref}
+
+out_root: runs/baselines   # <system>/<testset>/<file>.flac + index.csv (gitignored)

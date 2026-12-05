@@ -1,0 +1,15 @@
+# Web-sourced live recordings (not the author's phone) for the listening test. Same chunking and level as real_iphone_v2.
+name: real_web_v1
+raw_dir: data/raw/real/web
+labels: data/labels/real_web.yaml
+splits_config: configs/splits.yaml
+splits_source: real_web
+extensions: [.mp3, .m4a, .wav, .flac, .mov, .mp4]
+out_dir: data/real_eval/real_web_v1
+sr: 48000
+mono: true
+chunk_s: 10.0
+min_lufs: -45.0
+target_lufs: -20.0
+peak_ceiling: 0.99
+subtype: PCM_16

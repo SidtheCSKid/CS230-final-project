@@ -1,0 +1,38 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Data, runs, checkpoints (never committed)
+data/*
+!data/README.md
+runs/
+checkpoints/
+*.pt
+*.ckpt
+*.safetensors
+
+# Audio (never committed: licensing)
+*.wav
+*.flac
+*.mp3
+*.ogg
+*.opus
+*.m4a
+*.aiff
+
+# Papers
+*.pdf
+
+# Local / personal
+.env
+.env.*
+!.env.example
+.netlify/
+.DS_Store
+
+# Listening pages (embed audio)
+listen_out/

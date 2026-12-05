@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Listening test · results</title>
+<!-- Local monitor (scripts/serve_listen_results.py). Shows answers as they arrive; no analysis or conclusions. -->
+<style>
+  :root {
+    --surface: #ffffff; --bg: #fafafa; --line: #ececec; --grid: #f0f0f0;
+    --text: #191919; --text-2: #666666; --text-3: #9a9a9a;
+    --series: #257de0;
+    --r1: #d93636; --r2: #f08a8a; --r3: #dedede; --r4: #6aabf1; --r5: #1b64be;   /* Bad … Excellent (diverging, gray midpoint) */
+    --live: #0aac23;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 40px 28px 80px; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+  h1 { font-size: 26px; letter-spacing: -.02em; margin: 0; font-weight: 650; }
+  .sub { color: var(--text-2); margin-top: 4px; }
+  .live { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; white-space: nowrap; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 0 rgba(10,172,35,.5); animation: pulse 2s infinite; }
+  .live.off i { background: #c4c4c4; animation: none; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(10,172,35,.45); } 70% { box-shadow: 0 0 0 7px rgba(10,172,35,0); } 100% { box-shadow: 0 0 0 0 rgba(10,172,35,0); } }
+  .live button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 4px 10px; font: inherit; color: var(--text-2); cursor: pointer; }
+  .live button:hover { color: var(--text); }
+  .demo { background: #fff4d6; color: #7a5600; font-weight: 600; font-size: 11px; letter-spacing: .06em; padding: 3px 8px; border-radius: 6px; margin-left: 8px; vertical-align: 4px; }
+
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 28px; }
+  .tile { background: var(--surface); padding: 18px 20px; }
+  .tile .k { color: var(--text-2); font-size: 12px; }
+  .tile .v { font-size: 28px; font-weight: 650; letter-spacing: -.02em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tile .s { color: var(--text-3); font-size: 12px; }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-bottom: 18px; }
+  .filters label { color: var(--text-2); font-size: 12px; margin-right: 8px; }
+  .seg { display: inline-flex; background: #f1f1f1; border-radius: 9px; padding: 3px; }
+  .seg button { border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--text-2); padding: 5px 11px; border-radius: 7px; cursor: pointer; }
+  .seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+  section { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px 20px; margin-bottom: 18px; }
+  section h2 { font-size: 15px; margin: 0; font-weight: 620; }
+  section .note { color: var(--text-3); font-size: 12px; margin: 2px 0 16px; }
+
+  /* mean ± CI rows */
+  .rows { position: relative; }
+  .row { display: grid; grid-template-columns: 120px 1fr 92px; align-items: center; height: 36px; }
+  .row .name { font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .val { text-align: right; font-variant-numeric: tabular-nums; }
+  .row .val b { font-weight: 620; }
+  .row .val span { color: var(--text-3); font-size: 12px; margin-left: 6px; }
+  .plot { position: relative; height: 100%; }
+  .grid { position: absolute; inset: 0 0 0 0; pointer-events: none; }
+  .grid div { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--grid); }
+  .ci { position: absolute; top: 50%; height: 2px; margin-top: -1px; background: var(--series); opacity: .45; border-radius: 2px; }
+  .dot { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--series); box-shadow: 0 0 0 2px var(--surface); }
+  .hit { position: absolute; inset: 0; cursor: default; }
+  .axis { display: grid; grid-template-columns: 120px 1fr 92px; color: var(--text-3); font-size: 11px; margin-top: 6px; }
+  .axis .ticks { position: relative; height: 14px; }
+  .axis .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+
+  /* distribution */
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--text-2); font-size: 12px; margin: 0 0 12px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .bar { display: flex; gap: 2px; height: 16px; }
+  .bar div { height: 100%; flex: none; }
+  .bar div:first-child { border-radius: 4px 0 0 4px; } .bar div:last-child { border-radius: 0 4px 4px 0; }
+  .center { position: absolute; top: 0; bottom: 0; width: 1px; background: #bdbdbd; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--text-3); font-weight: 500; font-size: 12px; padding: 0 10px 8px 0; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--grid); vertical-align: top; font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: 0; }
+  td.c { color: var(--text-2); max-width: 280px; }
+  .err { color: #b42318; }
+  details summary { cursor: pointer; color: var(--text-2); font-size: 13px; margin-top: 14px; }
+  details table { margin-top: 10px; }
+  .empty { color: var(--text-2); text-align: center; padding: 34px 0; }
+  .setup { line-height: 1.7; }
+  .setup code { background: #f3f3f3; padding: 2px 6px; border-radius: 5px; font-size: 12.5px; }
+
+  #tip { position: fixed; pointer-events: none; background: #191919; color: #fff; font-size: 12px; line-height: 1.5; padding: 8px 10px; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.18); opacity: 0; transition: opacity .08s; z-index: 9; font-variant-numeric: tabular-nums; }
+  #tip b { font-weight: 620; }
+  @media (max-width: 680px) { .tiles { grid-template-columns: repeat(2, 1fr); } .row, .axis { grid-template-columns: 88px 1fr 78px; } }
+</style></head>
+<body><div class="wrap">
+  <header>
+    <div><h1>Listening test results<span class="demo" id="demo" hidden>DEMO DATA</span></h1><div class="sub" id="sub">Loading…</div></div>
+    <div class="live" id="live"><i></i><span id="ago">—</span><button id="refresh">Refresh</button></div>
+  </header>
+  <div id="main"></div>
+</div>
+<div id="tip"></div>
+<script>
+const LABELS = ["Bad", "Poor", "Fair", "Good", "Excellent"];
+const REFRESH_MS = 15000;
+const ui = { clip: "all", minS: 0 };
+let D = null, fetchedAt = 0;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const median = (a) => { if (!a.length) return NaN; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+const nice = (src) => src.replace(/\.(mov|mp3|mp4|wav)$/i, "").replace(/_/g, " ").replace(/\s+[A-Za-z0-9]{11}$/, "");
+
+async function load() {
+  try { D = await (await fetch("/api/data", { cache: "no-store" })).json(); fetchedAt = Date.now(); }
+  catch (e) { D = { error: "Monitor server not reachable" }; }
+  render();
+}
+
+function rowsKept() {
+  const ex = (D.exclude_pid_prefix || []).map(s => s.toLowerCase());
+  const ids = new Set(D.exclude_pids || []);
+  return (D.rows || []).filter(r => !ids.has(r.pid) && !ex.some(p => String(r.pid || "").toLowerCase().startsWith(p)));
+}
+
+// one observation per (listener, trial, system); practice trials dropped
+function ratings(rows) {
+  const out = [];
+  rows.forEach(r => (r.payload?.trials || []).forEach(t => {
+    if ((D.stimuli[t.stim]?.role || "test") === "practice") return;
+    const src = t.source || D.stimuli[t.stim]?.source || "?";
+    Object.entries(t.rating || {}).forEach(([sys, v]) => out.push({ pid: r.pid, src, stim: t.stim, sys, v: +v, ms: +(t.listen_ms?.[sys] || 0) }));
+  }));
+  return out;
+}
+
+function stats(vals) {
+  const n = vals.length, mean = vals.reduce((a, b) => a + b, 0) / (n || 1);
+  const sd = n > 1 ? Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)) : 0;
+  const half = n > 1 ? 1.96 * sd / Math.sqrt(n) : 0;
+  const counts = [1, 2, 3, 4, 5].map(k => vals.filter(v => v === k).length);
+  return { n, mean, sd, lo: Math.max(1, mean - half), hi: Math.min(5, mean + half), counts };
+}
+
+function render() {
+  const main = $("main");
+  $("demo").hidden = !D.demo;
+  $("live").classList.toggle("off", !!D.error);
+  if (D.error === "no_key") {
+    $("sub").textContent = "Not connected";
+    main.innerHTML = `<section class="setup"><h2>Add the Supabase secret key</h2><p class="note">The responses table has no public read, so the monitor reads with the project's secret key. It stays on this machine.</p>
+      1. Supabase dashboard → <b>Project Settings → API Keys → Secret keys</b> → copy the secret key.<br>
+      2. In the repo root, create <code>.env</code> (already gitignored) with one line: <code>SUPABASE_SECRET_KEY=&lt;your secret key&gt;</code><br>
+      3. Restart the monitor.</section>`;
+    return;
+  }
+  if (D.error) { $("sub").innerHTML = `<span class="err">${esc(D.error)}</span>`; if (!D.rows) { main.innerHTML = ""; return; } }
+
+  const rows = rowsKept(), all = ratings(rows);
+  const sources = [...new Set(all.map(o => o.src))].sort();
+  if (ui.clip !== "all" && !sources.includes(ui.clip)) ui.clip = "all";
+  const obs = all.filter(o => (ui.clip === "all" || o.src === ui.clip) && o.ms >= ui.minS * 1000);
+  const dropped = all.filter(o => (ui.clip === "all" || o.src === ui.clip)).length - obs.length;
+
+  const durs = rows.map(r => (new Date(r.payload?.finished) - new Date(r.payload?.started)) / 60000).filter(x => x > 0 && x < 600);
+  const last = rows.length ? new Date(rows[rows.length - 1].created_at) : null;
+  $("sub").textContent = `${rows.length} listener${rows.length === 1 ? "" : "s"} · ${D.systems.length} systems · ${sources.length} recordings${(D.exclude_pids || []).length ? ` · ${(D.rows || []).filter(r => (D.exclude_pids || []).includes(r.pid)).length} excluded by hand` : ""}`;
+
+  const per = D.systems.map(sys => ({ sys, ...stats(obs.filter(o => o.sys === sys).map(o => o.v)) }))
+    .sort((a, b) => (b.n ? b.mean : -1) - (a.n ? a.mean : -1));
+
+  const tiles = `<div class="tiles">
+    <div class="tile"><div class="k">Listeners</div><div class="v">${rows.length}</div><div class="s">completed tests</div></div>
+    <div class="tile"><div class="k">Ratings</div><div class="v">${all.length}</div><div class="s">${D.systems.length} systems × clips</div></div>
+    <div class="tile"><div class="k">Median time</div><div class="v">${durs.length ? median(durs).toFixed(1) : "—"}<span style="font-size:15px;color:var(--text-3)"> min</span></div><div class="s">start → submit</div></div>
+    <div class="tile"><div class="k">Last answer</div><div class="v" style="font-size:20px;padding-top:8px">${last ? ago(last) : "—"}</div><div class="s">${last ? last.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "waiting for the first one"}</div></div>
+  </div>`;
+
+  const seg = (name, opts) => `<div class="seg" data-k="${name}">${opts.map(([v, l]) => `<button data-v="${esc(v)}" class="${String(ui[name]) === String(v) ? "on" : ""}">${esc(l)}</button>`).join("")}</div>`;
+  const filters = `<div class="filters">
+    <div><label>Recording</label>${seg("clip", [["all", "All"], ...sources.map(s => [s, nice(s)])])}</div>
+    <div><label>Listened at least</label>${seg("minS", [[0, "Any"], [2, "2 s"], [5, "5 s"]])}</div>
+  </div>`;
+
+  if (!all.length) {
+    main.innerHTML = tiles + `<section><div class="empty">No answers yet. This page refreshes every ${REFRESH_MS / 1000} s.</div></section>` + listeners(rows);
+    return;
+  }
+
+  const x = (v) => ((v - 1) / 4 * 100).toFixed(2) + "%";
+  const gridLines = `<div class="grid">${[1, 2, 3, 4, 5].map(v => `<div style="left:${x(v)}"></div>`).join("")}</div>`;
+  const meanRows = per.map((p, i) => `<div class="row">
+      <div class="name" title="${esc(p.sys)}">${esc(p.sys)}</div>
+      <div class="plot">${gridLines}${p.n ? `<div class="ci" style="left:${x(p.lo)};width:calc(${x(p.hi)} - ${x(p.lo)})"></div><div class="dot" style="left:${x(p.mean)}"></div>` : ""}<div class="hit" data-tip="m${i}"></div></div>
+      <div class="val">${p.n ? `<b>${p.mean.toFixed(2)}</b><span>n ${p.n}</span>` : `<span>no data</span>`}</div></div>`).join("");
+  const axis = `<div class="axis"><div></div><div class="ticks">${LABELS.map((l, i) => `<span style="left:${x(i + 1)}">${i + 1} ${l}</span>`).join("")}</div><div></div></div>`;
+
+  // diverging: centre of the "Fair" segment sits on one line for every row
+  const extent = Math.max(...per.map(p => p.n ? (p.counts[0] + p.counts[1] + p.counts[2] / 2) / p.n : 0), ...per.map(p => p.n ? (p.counts[4] + p.counts[3] + p.counts[2] / 2) / p.n : 0), .5);
+  const W = (f) => (f / (2 * extent) * 100);
+  const distRows = per.map((p, i) => {
+    if (!p.n) return `<div class="row"><div class="name">${esc(p.sys)}</div><div></div><div class="val"><span>no data</span></div></div>`;
+    const left = (p.counts[0] + p.counts[1] + p.counts[2] / 2) / p.n;
+    const segs = p.counts.map((c, k) => c ? `<div style="width:${(c / p.n * 100).toFixed(2)}%;background:var(--r${k + 1})" data-tip="d${i}_${k}"></div>` : "").join("");
+    const pos = Math.round((p.counts[3] + p.counts[4]) / p.n * 100), neg = Math.round((p.counts[0] + p.counts[1]) / p.n * 100);
+    return `<div class="row"><div class="name">${esc(p.sys)}</div>
+      <div class="plot"><div class="center" style="left:50%"></div><div class="bar" style="position:absolute;top:10px;left:${50 - W(left)}%;width:${W(1)}%">${segs}</div></div>
+      <div class="val"><span style="margin:0">${neg}% · ${pos}%</span></div></div>`;
+  }).join("");
+
+  const numbers = `<details><summary>Numbers</summary><table><tr><th>System</th><th>n</th><th>Mean</th><th>SD</th><th>95% CI</th>${LABELS.map(l => `<th>${l}</th>`).join("")}</tr>
+    ${per.map(p => `<tr><td>${esc(p.sys)}</td><td>${p.n}</td><td>${p.n ? p.mean.toFixed(2) : "—"}</td><td>${p.n ? p.sd.toFixed(2) : "—"}</td><td>${p.n ? `${p.lo.toFixed(2)}–${p.hi.toFixed(2)}` : "—"}</td>${p.counts.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</table></details>`;
+
+  main.innerHTML = tiles + filters +
+    `<section><h2>Mean rating by system</h2><p class="note">Dot = mean, line = 95% CI (mean ± 1.96·SD/√n, treats every rating as independent)${dropped ? ` · ${dropped} ratings hidden by the listening filter` : ""}</p>${meanRows}${axis}${numbers}</section>` +
+    `<section><h2>How the ratings spread</h2><div class="legend">${LABELS.map((l, k) => `<span><i style="background:var(--r${k + 1})"></i>${k + 1} ${l}</span>`).join("")}</div><p class="note" style="margin-top:-6px">Bars centred on "Fair"; right column = % rated 1–2 · % rated 4–5</p><div class="rows">${distRows}</div></section>` +
+    listeners(rows);
+
+  TIPS = {};
+  per.forEach((p, i) => {
+    TIPS["m" + i] = p.n ? `<b>${esc(p.sys)}</b><br>mean ${p.mean.toFixed(2)} · SD ${p.sd.toFixed(2)}<br>95% CI ${p.lo.toFixed(2)}–${p.hi.toFixed(2)} · n ${p.n}` : `<b>${esc(p.sys)}</b><br>no ratings`;
+    p.counts.forEach((c, k) => TIPS[`d${i}_${k}`] = `<b>${esc(p.sys)}</b><br>${k + 1} ${LABELS[k]}: ${c} (${Math.round(c / p.n * 100)}%)`);
+  });
+  bindUI();
+}
+
+function listeners(rows) {
+  const list = [...rows].reverse().map(r => {
+    const p = r.payload || {}, ts = p.trials || [];
+    const ms = ts.flatMap(t => Object.values(t.listen_ms || {})).map(Number);
+    const rated = ts.reduce((a, t) => a + Object.keys(t.rating || {}).length, 0);
+    const dur = (new Date(p.finished) - new Date(p.started)) / 60000;
+    const errs = (p.audio_errors || []).length;
+    return `<tr><td>${new Date(r.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</td>
+      <td>${esc(p.device || "—")}</td><td>${dur > 0 ? dur.toFixed(1) + " min" : "—"}</td><td>${rated}</td>
+      <td>${ms.length ? (median(ms) / 1000).toFixed(1) + " s" : "—"}</td><td class="${errs ? "err" : ""}">${errs || "—"}</td><td class="c">${esc(p.comment || "")}</td></tr>`;
+  }).join("");
+  return `<section><h2>Listeners</h2><p class="note">Newest first · listening = median seconds played per version</p>${rows.length ? `<table><tr><th>Submitted</th><th>Device</th><th>Took</th><th>Rated</th><th>Listening</th><th>Audio errors</th><th>Comment</th></tr>${list}</table>` : `<div class="empty">No listeners yet.</div>`}</section>`;
+}
+
+let TIPS = {};
+function bindUI() {
+  document.querySelectorAll(".seg").forEach(s => s.onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const k = s.dataset.k; ui[k] = k === "minS" ? +b.dataset.v : b.dataset.v; render();
+  });
+}
+const tip = $("tip");
+document.addEventListener("mousemove", (e) => {
+  const t = e.target.closest?.("[data-tip]");
+  if (!t || !TIPS[t.dataset.tip]) { tip.style.opacity = 0; return; }
+  tip.innerHTML = TIPS[t.dataset.tip]; tip.style.opacity = 1;
+  const r = tip.getBoundingClientRect();
+  tip.style.left = Math.min(innerWidth - r.width - 8, e.clientX + 14) + "px";
+  tip.style.top = Math.max(8, e.clientY - r.height - 12) + "px";
+});
+
+function ago(d) { const s = Math.max(0, (Date.now() - d) / 1000); return s < 60 ? `${Math.round(s)} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`; }
+setInterval(() => { if (fetchedAt) $("ago").textContent = D?.error ? "offline" : `Live · updated ${ago(fetchedAt)}`; }, 1000);
+$("refresh").onclick = load;
+setInterval(load, REFRESH_MS);
+load();
+</script>
+</body></html>

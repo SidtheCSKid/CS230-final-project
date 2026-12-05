@@ -1,0 +1,14 @@
+# scripts/catalog_real.py: catalog of the real phone recordings
+raw_dir: data/raw/real/iphone
+catalog_csv: data/meta/real/catalog.csv
+sheets_dir: data/cache/real_catalog/sheets
+labels: data/labels/real_recordings.yaml   # hand labels, edited by hand
+
+sheet:
+  n_frames: 8          # evenly spaced video frames per contact sheet
+  frame_height: 360    # scale by height so portrait and landscape clips both stay readable
+stats:
+  rms_window_s: 0.4
+  silence_floor_dbfs: -60     # frames below this are skipped for RMS percentiles
+  cutoff_ref_band_hz: [10000, 15000]
+  cutoff_drop_db: 30          # cutoff = highest freq within this many dB of the ref-band median

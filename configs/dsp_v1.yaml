@@ -1,0 +1,25 @@
+# DSP baseline (loudness norm -> denoise -> studio-spectrum EQ).
+# Used by ume.eval.baselines.dsp_chain via scripts/run_baseline.py.
+
+name: dsp_v1
+sr: 44100
+target_lufs: -20.0          # loudness stage, applied first and again at the end
+peak_ceiling: 0.99
+
+stft: {n_fft: 2048, hop: 512}
+
+denoise:                    # stationary spectral subtraction with a gain floor
+  enabled: true
+  noise_percentile: 10      # per-bin noise power = this percentile of frame power over the clip
+  over_subtraction: 1.5     # alpha in G = max(1 - alpha * N / |X|^2, floor)
+  gain_floor_db: -15        # limits musical noise
+  time_smooth_frames: 3     # median filter of the gain over time
+
+eq:                         # match the clip's long-term spectrum to the clean training set's
+  enabled: true
+  target_ltas: data/meta/ltas/clean_moisesdb_v2_train.npy   # built by scripts/run_baseline.py --build-ltas
+  target_manifest: data/clean/clean_moisesdb_v2/manifest.csv
+  target_split: train
+  smooth_octaves: 0.333     # 1/3-octave smoothing of the correction curve
+  max_boost_db: 12
+  max_cut_db: 12

@@ -1,0 +1,5 @@
+# AWS locations. No credentials here: use env vars or the CLI profile.
+# Python scripts read `bucket` from here unless UME_BUCKET is set; the shell scripts in
+# scripts/aws/ need UME_BUCKET (and UME_KEY_NAME, UME_SECURITY_GROUP, UME_INSTANCE_PROFILE).
+bucket: s3://YOUR-BUCKET
+region: us-east-2

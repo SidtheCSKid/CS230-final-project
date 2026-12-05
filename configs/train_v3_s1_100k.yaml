@@ -1,0 +1,94 @@
+# Stage 1, long run (2026-11-21): the stage-1 recipe chosen in the earlier rounds, trained from
+# scratch with FINALLY's stage-1 schedule (App. D.3, docs/finally_reference.md: lr 2e-4, betas
+# (0.8, 0.99), decay 0.996 every 200 iterations, 100k iterations). Same model, loss, data and eval
+# as configs/train_v2_r4_mert.yaml (widths ×2, mert_cond, lin+log+SC, match_target_rms, EMA 0.999,
+# fp32_tail, reflect eval pad); only the warm start and the lr schedule change.
+# Launched in chunks: --steps 40000 first (40% of 100k), then optionally resume to 100k
+# (same run name → train_spot.sh resumes from S3 last.pt; StepLR does not depend on train.steps).
+# Reference point: r4_mert_v1 step 12000 EMA train-dev LSD 0.6085 (warm-started from r2_mw_v2 8k).
+# Needs data/pretrained/mert_v1_95m on the instance (synced from $UME_BUCKET/data/pretrained/mert_v1_95m/).
+
+run_root: runs/train
+
+data:
+  pairs_dir: data/pairs/pairs_moisesdb2_deg1
+  pairs_sr: 44100
+  model_sr: 16000
+  split: train
+  song_fraction: 1.0
+  song_seed: 0
+  crop: 65536                      # provisional
+  num_workers: 3                   # g5.xlarge has 4 vCPUs; ~21 ms/pair/worker (aws_step_v1)
+  match_target_rms: true           # target rescaled to the degraded crop's RMS
+  aug: null                        # {gain_db: [lo, hi], flip_p}: paired gain / polarity
+
+model:
+  n_fft: 1024
+  hop: 256
+  n_mels: 80
+  f_max: 8000.0
+  su_widths: [16, 32, 48, 64, 128]
+  su_depth: 5
+  up_init_ch: 256
+  up_rates: [8, 8, 2, 2]
+  up_kernels: [16, 16, 4, 4]
+  wu_widths: [20, 40, 80, 160]
+  wu_depth: 4
+  sm_widths: [16, 24, 48, 64]
+  sm_depth: 4
+  sm_n_fft: 1024
+  sm_hop: 256
+  fp32_tail: true                  # spectral mask + output conv in fp32 under bf16 autocast
+  mert_cond:                       # round 4: frozen MERT-v1-95M (CC BY-NC 4.0) on the degraded input → generator conditioning
+    dir: data/pretrained/mert_v1_95m
+    layers: all                    # softmax-weighted sum of all 13 hidden states (learned; logged to mert_cond_layers.json)
+    interp: linear                 # 75 Hz → SpectralUNet frame centres (62.5 Hz); FINALLY used nearest
+
+loss:
+  n_ffts: [512, 1024, 2048]
+  hop_divisor: 4
+  w_lin: 1.0                       # linear-magnitude MR-STFT L1
+  w_log: 1.0                       # log-magnitude L1 (ParallelWaveGAN convention)
+  w_sc: 1.0                        # spectral convergence
+  w_mel: 0.0                       # log-mel L1 (HiFi-GAN, Kong 2020)
+  mel: {n_fft: 1024, hop: 256, n_mels: 80, f_min: 0.0, f_max: null}  # used only if w_mel > 0
+
+optim:
+  lr: 2.0e-4                       # FINALLY stage 1 (App. D.3)
+  betas: [0.8, 0.99]
+  weight_decay: 0.01
+  lr_decay: 0.996                  # FINALLY stage 1 (App. D.3): 0.996^(100000/200) = 0.135; at 40k: 0.449
+  lr_decay_every: 200
+  batch_size: 32
+  micro_batches: 2                 # OOM at 32 on A10G (first launch); 2 × 16, same effective batch
+  schedule: step                   # step (StepLR above) | cosine
+  warmup_steps: 0                  # plain StepLR (FINALLY stage 1 has no warmup)
+  min_lr_ratio: 0.05               # cosine only: final lr / lr
+  grad_clip: null                  # max grad norm; null = no clipping
+  ema_decay: 0.999                 # R1: EMA on (eval-only; raw weights train as before)
+
+train:
+  steps: 100000                    # FINALLY stage 1; launched with --steps 40000 first
+  max_hours: null
+  log_every: 10
+  eval_every: 2000
+  ckpt_every: 1000
+  device: cuda
+  amp: bf16                        # autocast for the generator forward; loss in fp32; no GradScaler
+  seed: 0
+  init_from: null                  # from scratch
+
+eval:
+  split: train_dev
+  n_clips: null
+  train_n_clips: 64                # full train clips (k=0) scored like train-dev → eval_train.csv
+  batch_size: 4
+  snapshot_pairs: 4
+  real_dir: data/real_eval/real_iphone_v1
+  real_split: dev
+  real_snapshots: 4
+  n_fft: 2048
+  hop: 512
+  eps: 1.0e-10
+  match_loudness: true
+  pad_mode: reflect                # eval inference tail pad (zero = old eval, see train.py pad_tail)

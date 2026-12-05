@@ -1,0 +1,118 @@
+# Stage 3 (option A): 16 kHz body = S2 (r8_g3_v1 step 5k, raw + EMA) + FINALLY Upsample
+# WaveUNet head (ume.models.stage3), trained adversarially at 48 kHz on pairs_jazzyt1_deg1.
+# Trainer: scripts/train_s3.py (train.py hands off on the `stage3` block). 2026-11-23.
+# Settings marked FINALLY follow docs/finally_reference.md; "= r8_g3" = same as stage 2; the rest are
+# this project's own choices.
+
+run_root: runs/train
+
+stage3:
+  freeze_body: false               # body + head both train (FINALLY trains the whole generator in stage 3; not stated explicitly, unverified)
+  balance_check: true              # step-0 gradient-norm check → balance.json
+
+data:
+  pairs_dir: data/pairs/pairs_jazzyt1_deg1
+  pairs_sr: 48000                  # 48 kHz
+  sr_in: 16000                     # body rate (FINALLY stages 1-2)
+  split: train
+  crop: 196608                     # = 3 × 65536, the S1/S2 crop at 16 kHz (provisional)
+  num_workers: 3                   # g5.xlarge / g6e.xlarge: 4 vCPUs
+  match_target_rms: true           # at 48 kHz
+
+model:                             # body: = r8_g3 (stage-1/2 generator), must match the S2 checkpoint
+  n_fft: 1024
+  hop: 256
+  n_mels: 80
+  f_max: 8000.0
+  su_widths: [16, 32, 48, 64, 128]
+  su_depth: 5
+  up_init_ch: 256
+  up_rates: [8, 8, 2, 2]
+  up_kernels: [16, 16, 4, 4]
+  wu_widths: [20, 40, 80, 160]
+  wu_depth: 4
+  sm_widths: [16, 24, 48, 64]
+  sm_depth: 4
+  sm_n_fft: 1024
+  sm_hop: 256
+  mert_cond: {dir: data/pretrained/mert_v1_95m, layers: all, interp: linear}
+  fp32_tail: true
+
+head:                              # FINALLY App. D.3 Upsample WaveUNet (verified sentence; details in ume.models.stage3)
+  widths: [128, 128, 128, 128, 256]  # FINALLY: 5 levels, these channels
+  depth: 3                         # FINALLY
+  scale: 4                         # FINALLY: each level downsamples ×4
+  out_feat: 512                    # FINALLY: 512-feature output head
+  x48_input: true                  # option A: degraded 48 kHz input via zero-init 1×1 convs
+
+loss:                              # at 48 kHz on the 48 kHz output
+  n_ffts: [512, 1024, 2048, 4096]  # 16 kHz set (512..2048) + 4096 for 48 kHz frequency resolution
+  hop_divisor: 4
+  w_lin: 1.0                       # = r8 (lin + log + SC)
+  w_log: 1.0
+  w_sc: 1.0
+
+optim:                             # = r8_g3 generator settings
+  lr: 1.0e-4
+  betas: [0.8, 0.99]
+  weight_decay: 0.01
+  lr_decay: 0.995
+  lr_decay_every: 200
+  batch_size: 32                   # effective batch 32 always
+  micro_batches: 4                 # memory (48 kHz head + 512-ch output); set by the AWS bench
+  warmup_steps: 500
+  grad_clip: null
+  ema_decay: 0.999
+
+gan:                               # = r8_g3 except the 48 kHz scales; D re-initialised (FINALLY stage 3)
+  disc: msstft
+  n_ffts: [4096, 2048, 1024, 512, 256]  # FINALLY 48 kHz (verified)
+  hops: [1024, 512, 256, 128, 64]       # FINALLY 48 kHz (verified)
+  filters: 32
+  lambda_adv: 4.0
+  lambda_fm: 40.0
+  lambda_reg: 1.0
+  reduce: mean
+  fm_relative: false
+  d_lr: 2.0e-4
+  d_betas: [0.5, 0.999]
+  d_weight_decay: 0.01
+  d_lr_decay: 0.995
+  d_lr_decay_every: 200
+  d_steps_per_g: 2                 # = r8_g3 (FINALLY ratio)
+  d_only_steps: 200                # = r8_g3
+
+train:
+  steps: 5000                      # 5k chunk; to 10k only per the go rule (scripts/s3_go_rule.py)
+  max_hours: null
+  log_every: 10
+  eval_every: 1000
+  ckpt_every: 1000
+  device: cuda
+  amp: bf16
+  seed: 0
+  init_from:                       # S2 = r8_g3_v1 step 5000. Local path or s3:// URI
+    model: runs/train/r8_g3_v1/ckpt/step_005000.pt
+    ema: runs/train/r8_g3_v1/ckpt/step_005000_ema.pt
+
+eval:
+  split: train_dev
+  n_clips: null                    # all train-dev clips
+  train_n_clips: 64
+  batch_size: 2
+  snapshot_pairs: 4
+  real_dir: data/real_eval/real_iphone_v2
+  real_split: dev
+  real_snapshots: 4
+  n_fft: 2048                      # LSD settings (now at 48 kHz)
+  hop: 512
+  eps: 1.0e-10
+  hf_min_hz: 8000.0                # HF-LSD = LSD over bins > 8 kHz (above the body's band)
+  match_loudness: true
+  pad_mode: reflect
+
+sync:                              # train_spot.sh pulls these from S3 (instead of the stage-1/2 list)
+  - data/pairs/pairs_jazzyt1_deg1
+  - data/clean/clean_jazzyt_v1
+  - data/real_eval/real_iphone_v2
+  - data/pretrained/mert_v1_95m

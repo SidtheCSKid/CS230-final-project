@@ -1,0 +1,20 @@
+# Synthetic (degraded, clean) pairs for the first training iteration. Used by
+# scripts/build_pairs.py.
+
+name: pairs_moisesdb2_deg1
+clean_manifest: data/clean/clean_moisesdb_v2/manifest.csv  # rows with included=True; `path` is relative to its folder
+degradation: configs/deg_v1.yaml
+out_dir: data/pairs/pairs_moisesdb2_deg1   # <split>/<song_id>/<chunk>_<k>.flac, index.csv, params.jsonl (gitignored)
+sr: 44100                      # clean files must already be at this rate
+seed: 0
+workers: 10
+
+chunk_s: 10.0                  # spec §4
+preroll_s: 2.0                 # degraded together with the chunk so room tails carry in, then cut off
+min_clean_lufs: -45.0          # skip near-silent chunks (intros, gaps)
+variants: {train: 8, train_dev: 1, test: 1}   # K degraded renderings per chunk; test draws the held-out phones
+max_tries: 3                   # redraw parameters if a stage fails the alignment check
+
+target_lufs: -20.0             # shared gain on degraded and clean so the degraded is at this level (D8.3)
+peak_ceiling: 0.99             # gain is lowered if either signal would exceed this
+subtype: PCM_16                # degraded FLAC; the clean target keeps its own 24-bit file

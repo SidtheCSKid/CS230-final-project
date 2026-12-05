@@ -1,0 +1,25 @@
+# Eval settings (metric suite and implementation details). Used by scripts/evaluate.py.
+
+sr: 44100
+testsets_config: configs/testsets.yaml
+runs_root: runs/baselines          # <system>/<testset>/<file>.flac, as written by run_baseline.py
+out_root: runs/eval                # <system>/<testset>/per_clip.csv + summary
+input_system: identity             # Δ and win-rate are against this system
+
+stft: {n_fft: 2048, hop: 512}
+match_loudness: true               # scale each output to its reference's BS.1770 loudness before full-reference metrics
+
+lsd:                               # Kuleshov et al. 2017 form: mean over frames of RMS over bins of log10-power difference
+  eps: 1.0e-10
+hf_lsd:                            # LSD restricted to bins above the input's cutoff
+  cutoff_drop_db: 50               # cutoff = min(input's effective bandwidth, known mic low-pass); edge = highest freq within this of the align_band level
+  align_band_hz: [1000, 4000]
+  smooth_octaves: 0.1667
+  min_band_hz: 1000                # NaN (no measurable bandwidth loss) if fewer Hz than this lie above the cutoff
+bandwidth:
+  energy_fraction: 0.99            # frequency below which this fraction of the clip's energy sits
+effective_bandwidth:               # alternative: edge of the spectrum, same rule as the HF-LSD cutoff
+  drop_db: 50
+  ref_band_hz: [1000, 4000]
+  smooth_octaves: 0.1667
+bootstrap: {n: 2000, seed: 0, ci: 0.95}

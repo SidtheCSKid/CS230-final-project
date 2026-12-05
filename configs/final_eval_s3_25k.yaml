@@ -1,0 +1,24 @@
+# S3 @25k EMA on the frozen synthetic tests (stage 3 extended to 25k; the first final eval scored 10k and 5k only).
+# Same metrics and settings as configs/final_eval_s29.yaml; run with scripts/final_eval.py --s3-only.
+# Writes to its own out_dir so runs/eval_s29 stays as run on 11-25. No renders (listening test already has S3@25k).
+
+out_dir: runs/eval_s3_25k
+render_dir: runs/listen/s3_25k_unused
+device: mps
+batch_size: 1
+n_fft: 2048
+hop: 512
+eps: 1.0e-10
+hf_min_hz: 8000.0
+match_loudness: true
+pad_mode: reflect
+
+body_model_config: configs/train_v3_r8_g3.yaml
+systems:
+  s3: {config: configs/train_v4_s3_jazz.yaml, ckpt: runs/train/s3_jazz_v1/ckpt/step_025000_ema.pt}
+dsp: configs/dsp_v1.yaml
+
+testsets:
+  synth_moisesdb: {kind: pairs, dir: data/pairs/pairs_moisesdb2_deg1, split: test, sr: 44100}
+  synth_jazz48:   {kind: pairs, dir: data/pairs/pairs_rwcjazz2_deg1, split: test, sr: 48000}
+renders: {}

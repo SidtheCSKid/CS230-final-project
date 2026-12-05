@@ -1,0 +1,58 @@
+# Checkpoint diagnostics for the stage-1 AWS runs (scripts/diagnose_ckpts.py).
+# Evaluates saved checkpoints with the train.py eval protocol (16 kHz full clips padded to
+# crop_multiple, MR-STFT L1 loss_full, loudness-matched LSD via lsd_at, win-rate vs input).
+# Model / loss / eval settings come from each run's own config.yaml, not from here.
+
+out_dir: runs/diag/diagnose_v1
+workers: 4                         # processes, 1 torch thread each (≈2.2 clips/s total on 4 CPUs)
+
+runs:
+  A: runs/train/train_s1_aws_v1        # STFT only, 30k steps
+  B: runs/train/train_s1_aws_mert_v1   # + MERT conv-feature loss, stopped at 21,559
+
+# Eval sets. train_dev = all 305 train_dev rows in index order (= the runs' pairs.csv).
+# train_k<k> = a fixed train subset matched in size to train_dev: n_clips chunks spread evenly
+# over all train songs (each song gets floor or ceil of n_clips/n_songs chunks, evenly spaced
+# over its chunks), rendered with degradation variant k. Same (song, chunk) set for every k.
+sets:
+  train_subset_n: 305
+  train_variants: [0]              # k=1 dropped: CPU shared with other jobs (load ~15 on 4 CPUs)
+
+# Task 1: matched train vs train-dev gap. Each entry: run, step, sets.
+task1:
+  # 25k cut from the planned list: CPU shared with other jobs (10-21 min/job)
+  - {run: A, steps: [1000, 2000, 4000, 8000, 12000, 16000, 20000, 30000], sets: [train_k0]}
+  - {run: A, steps: [8000, 30000], sets: [train_dev]}   # pipeline check + task 3/4
+  - {run: B, steps: [21000], sets: [train_k0]}   # 8k, 15k cut (CPU time)
+  # eval-swing check (task 4 extras on train_dev): A's worst/best adjacent checkpoints late in training
+  # - {run: A, steps: [7000, 27000, 28000], sets: [train_dev]}   # cut (CPU time)
+
+# Task 2: uniform average of the 1k checkpoints in [lo, hi] (inclusive), evaluated on train_dev.
+# Averages the raw state_dict tensors (weight-norm g and v separately), i.e. what an EMA of
+# model.parameters() would average.
+task2:
+  - {run: A, lo: 6000, hi: 10000}
+  - {run: A, lo: 8000, hi: 12000}
+  - {run: A, lo: 10000, hi: 20000}
+  - {run: A, lo: 20000, hi: 30000}
+  - {run: B, lo: 8000, hi: 14000}
+
+# Task 3/4: per-clip extras (band LSD, optimal-gain loss, RMS) for these train_dev evals.
+extras:
+  bands_hz: [[0, 500], [500, 2000], [2000, 4000], [4000, 8000]]
+  gain_search_db: [-24.0, 24.0]    # golden-section search range for the L1-optimal scalar gain
+  compare: [[A, 8000], [A, 30000]] # task 3 breakdown: second minus first
+
+# Task 5 (added after tasks 1-4): loss/LSD on crop-length windows (start/middle/end of each 10 s
+# clip), model run on the full clip (eval protocol) vs on the window alone (train protocol).
+task5:
+  models: [[A, 8000], [A, 30000]]
+  sets: [train_dev, train_k0]
+  every: 4                          # every 4th clip (77 of 305) to fit CPU time
+
+# Task 6 (added after task 5 found the eval zero-pad artifact): same metrics as task 1, but each
+# clip cut to the largest multiple of crop_multiple (160000 -> 159744 samples) so the model never
+# sees train.py eval's 768-sample zero pad. Written to clips/<run>_<step>_trunc__<set>.csv.
+task6:
+  models: [[A, 8000], [A, 30000]]
+  sets: [train_dev, train_k0]

@@ -1,0 +1,76 @@
+# Listening test v1: which stimuli. Picks were made by ear on the input only.
+clip_s: 6.0                 # stimulus length
+chunk_s: 10.0               # windows sit inside one 10 s test chunk (offset 0 … chunk_s − clip_s)
+exclude_sources: [IMG_0442.MOV]   # recordings left out of the picker (reel w02 replaces it)
+testsets: [real_test_v3, real_web_test]   # configs/testsets.yaml keys
+targets:                    # picker progress goals
+  test_per_recording: 2     # 3 recordings → 6 test clips (~20 min with two screens, ~15 min one screen; estimate)
+  practice: 1               # unscored warm-up clip shown first; not one of the test clips
+time_est:                   # rough listener-time model shown in the picker (assumptions, not measured)
+  plays_per_version: 2
+  rate_s_per_screen: 20
+  overhead_min: 5           # intro + headphone check + practice
+  versions_per_screen: {two_screens: [4, 5], one_screen: [7]}
+render:                     # scripts/render_listening_test.py; same signal path as configs/final_eval_s29.yaml
+  device: mps
+  pad_mode: reflect
+  out_dir: runs/listen/listening_test_v1      # full10/<system>/<stem>.flac (10 s, 48 kHz) → stimuli/<system>/<id>.wav (6 s)
+  body_model_config: configs/train_v3_r8_g3.yaml
+  s3_config: configs/train_v4_s3_jazz.yaml
+  ckpts:
+    s1: runs/train/s1_100k_v1/ckpt/step_040000_ema.pt
+    s2: runs/train/r8_g3_v1/ckpt/step_005000_ema.pt     # rendered only as s2r
+    s3: runs/train/s3_jazz_v1/ckpt/step_025000_ema.pt  # 25k EMA
+  s1_to_48k: sinc_up        # S1 (16 kHz) brought to 48 kHz with S3's sinc_up, same as S2r
+  dsp: configs/dsp_v1.yaml  # 48 → 44.1 → dsp_v1 → 48 kHz (as the final eval)
+  external: {bandlab: runs/baselines/bandlab, sonicmaster: runs/baselines/sonicmaster}   # <testset>/<file>, already cut (scripts/cut_external_master.py)
+results:                    # scripts/serve_listen_results.py (local monitor). Secret key: SUPABASE_SECRET_KEY in .env, never in git
+  supabase_url: https://YOUR-PROJECT.supabase.co
+  table: responses
+  manifest: runs/listen/listening_test_v1/stimuli/manifest.json   # written by render_listening_test.py
+  exclude_pid_prefix: [autotest, test]   # dev rows (case-insensitive)
+  exclude_pids:                          # whole listeners left out (row kept in Supabase)
+    - 44eeb495-8b2e-4f1b-b107-f45029cd50d5   # 12-04 03:16 PST, likely an internal test session
+  port: 8781
+stimuli:                    # 6 s stimuli for the app (loudness settings)
+  target_lufs: -23.0        # every stimulus normalized to the same integrated loudness (BS.1770)
+  fade_ms: 15               # raised-cosine fade in/out to avoid clicks at the cut
+  sr: 48000
+  subtype: PCM_24
+# picks saved 2026-12-04T01:18:12
+picks:
+- testset: real_test_v3
+  file: test/IMG_2969_006.flac
+  offset_s: 2.5
+  source: IMG_2969.MOV
+  role: test
+- testset: real_test_v3
+  file: test/IMG_2969_027.flac
+  offset_s: 0.0
+  source: IMG_2969.MOV
+  role: test
+- testset: real_web_test
+  file: test/youngarts2026_billies_bounce_000.flac
+  offset_s: 4.0
+  source: youngarts2026_billies_bounce.mp3
+  role: test
+- testset: real_web_test
+  file: test/youngarts2026_billies_bounce_015.flac
+  offset_s: 0.0
+  source: youngarts2026_billies_bounce.mp3
+  role: test
+- testset: real_web_test
+  file: test/youngarts2026_billies_bounce_003.flac
+  offset_s: 0.5
+  source: youngarts2026_billies_bounce.mp3
+  role: practice
+- testset: real_web_test
+  file: test/sixofspades_reel_CyMv6JeJHda_001.flac
+  offset_s: 0.5
+  source: sixofspades_reel_CyMv6JeJHda.mp4
+  role: test
+- testset: real_web_test
+  file: test/sixofspades_reel_CyMv6JeJHda_004.flac
+  offset_s: 0.0
+  source: sixofspades_reel_CyMv6JeJHda.mp4
+  role: test

@@ -1,0 +1,39 @@
+# Which source goes to which split.
+# Song/artist lists live in each source's own manifest once built; this file holds the allocation only.
+# Splits: train, train_dev, dev (real, no reference), test.
+
+sources:
+  clean_moisesdb_v2:
+    allocation: {train: artist split, train_dev: artist split, test: artist split}
+    note: per-song split in data/clean/clean_moisesdb_v2/manifest.csv
+
+  jazzsamba:
+    allocation: {train: all other tunes, train_dev: 2-3 tunes}
+
+  rwc_jazz:                    # RWC-J + 9 instrumental RWC-G pieces
+    split_by: artist
+    allocation: {train: rest, train_dev: 1-2 artists, test: jazz test ~0.5 h, kad_reference: ~0.5 h}
+
+  medleydb:
+    allocation: {train: all other artists, train_dev: 1-2 artists}
+
+  musdb18hq:
+    allocation: deferred
+
+  rwc_other:
+    allocation: optional
+
+  real_iphone:
+    split_by: session
+    allocation: {dev: [s10], test: [s09, s16, future sessions]}   # s16 = IMG_0442 (added 12-03)
+    labels: data/labels/real_recordings.yaml (draft, not confirmed)
+
+  real_web:                    # web-sourced live recordings for the listening test
+    split_by: session
+    allocation: {test: [w01, w02]}
+    labels: data/labels/real_web.yaml (draft)
+
+  clean_jazzyt_v1:             # stage-3 YouTube studio jazz
+    split_by: artist             # leader = first listed artist; guests grouped under the leader
+    allocation: {train: all other leaders, train_dev: [Bruce Phares, Kris Davis, Robi Botos]}
+    note: one leader per non-Emmet source (Emmet Cohen group = 26% of the set, stays train); per-file split in data/clean/clean_jazzyt_v1/manifest.csv
