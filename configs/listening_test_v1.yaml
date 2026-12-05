@@ -30,7 +30,7 @@ results:                    # scripts/serve_listen_results.py (local monitor). S
   manifest: runs/listen/listening_test_v1/stimuli/manifest.json   # written by render_listening_test.py
   exclude_pid_prefix: [autotest, test]   # dev rows (case-insensitive)
   exclude_pids:                          # whole listeners left out (row kept in Supabase)
-    - 44eeb495-8b2e-4f1b-b107-f45029cd50d5   # 12-04 03:16 PST, likely an internal test session
+    []  # internal test sessions removed before release
   port: 8781
 stimuli:                    # 6 s stimuli for the app (loudness settings)
   target_lufs: -23.0        # every stimulus normalized to the same integrated loudness (BS.1770)
