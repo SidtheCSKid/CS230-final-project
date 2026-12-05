@@ -36,3 +36,6 @@ checkpoints/
 
 # Listening pages (embed audio)
 listen_out/
+
+# demo page audio
+!docs/demo/audio/*.mp3
